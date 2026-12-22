@@ -1,68 +1,106 @@
+
 'use client';
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
 
 export default function LoginPage() {
+  const router = useRouter();
+
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email,
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || 'Unable to sign in. Please try again.');
+        return;
+      }
+
+      router.replace('/');
+      router.refresh();
+    } catch {
+      setError('Unable to connect. Please check your internet connection.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <main className="relative isolate h-dvh w-full overflow-hidden bg-[#f5fbfc]">
+    <main className="relative isolate h-dvh w-full overflow-hidden bg-page-bg">
       {/* Full viewport background split */}
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-1/2 bg-[#0b6fd0] lg:block" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-1/2 bg-text-heading lg:block" />
 
       <div className="relative z-10 mx-auto grid h-full max-w-7xl grid-cols-1 px-3.5 sm:px-6 lg:grid-cols-2 lg:px-8">
         {/* LEFT SIDE */}
-        <section className="relative hidden h-full flex-col justify-between overflow-hidden py-10 pr-10 text-[#041d4d] lg:flex">
-          {/* Logo */}
+        <section className="relative hidden h-full flex-col justify-between overflow-hidden py-10 pr-10 text-white lg:flex">
           <Link
             href="/"
             className="relative z-10 inline-flex items-center gap-3"
           >
             <span className="text-3xl">🛒</span>
-            <span className="text-2xl font-extrabold tracking-tight text-[#A3B18A]">
+            <span className="text-2xl font-extrabold tracking-tight text-white">
               FreshMart BD
             </span>
           </Link>
 
-          {/* Main Content */}
           <div className="relative z-10 max-w-lg">
-            <p className="mb-5 text-sm font-bold uppercase tracking-[0.25em] text-[#A3B18A]">
+            <p className="mb-5 text-sm font-bold uppercase tracking-[0.25em] text-soft-aqua">
               Welcome back
             </p>
 
-            <h1 className="text-5xl font-black leading-tight tracking-tight text-[#A3B18A] xl:text-6xl">
+            <h1 className="text-5xl font-black leading-tight tracking-tight text-white xl:text-6xl">
               Fresh choices.
               <br />
-              Better living.
+              <span className="text-brand-aqua">Better living.</span>
             </h1>
 
-            <p className="mt-6 max-w-md text-base leading-7 text-[#062867]">
+            <p className="mt-6 max-w-md text-base leading-7 text-white/85">
               Your everyday essentials are just a few clicks away. Sign in and
               enjoy a simpler shopping experience.
             </p>
 
             <div className="mt-10 flex items-center gap-3">
-              <div className="h-2 w-10 rounded-full bg-[#041d4d]" />
-              <div className="h-2 w-2 rounded-full bg-[#041d4d]/30" />
-              <div className="h-2 w-2 rounded-full bg-[#041d4d]/30" />
+              <div className="h-2 w-10 rounded-full bg-brand-aqua" />
+              <div className="h-2 w-2 rounded-full bg-white/30" />
+              <div className="h-2 w-2 rounded-full bg-white/30" />
             </div>
           </div>
 
-          {/* Footer */}
-          <div className="relative z-10 flex items-center justify-between text-sm font-medium text-[#062867]">
+          <div className="relative z-10 flex items-center justify-between text-sm font-medium text-soft-aqua">
             <span>© 2026 FreshMart BD</span>
             <span>Freshness delivered.</span>
           </div>
 
-          {/* Decorative Circles */}
-          <div className="pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full border-[50px] border-[#041d4d]/10" />
-          <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full border-[60px] border-[#041d4d]/10" />
+          <div className="pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full border-[50px] border-brand-aqua/15" />
+          <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full border-[60px] border-brand-aqua/15" />
         </section>
 
         {/* RIGHT SIDE */}
-        <section className="flex h-full items-center justify-center bg-[#f5fbfc] py-6 lg:py-0">
+        <section className="flex h-full items-center justify-center bg-page-bg py-6 lg:py-0">
           <div className="ml-auto w-full max-w-md">
             {/* Mobile Logo */}
             <Link
@@ -70,33 +108,33 @@ export default function LoginPage() {
               className="mb-10 flex items-center justify-center gap-2 lg:hidden"
             >
               <span className="text-3xl">🛒</span>
-              <span className="text-2xl font-extrabold text-[#062867]">
+              <span className="text-2xl font-extrabold text-text-heading">
                 FreshMart BD
               </span>
             </Link>
 
             {/* Heading */}
             <div className="mb-8">
-              <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-[#0b6fd0]">
+              <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-brand-teal">
                 Welcome back
               </p>
 
-              <h2 className="text-3xl font-extrabold tracking-tight text-[#041d4d]">
+              <h2 className="text-3xl font-extrabold tracking-tight text-text-heading">
                 Sign in to your account
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-[#8ca5b8]">
+              <p className="mt-3 text-sm leading-6 text-text-secondary">
                 Enter your details below to access your account.
               </p>
             </div>
 
             {/* Login Form */}
-            <form className="space-y-5">
+            <form onSubmit={handleLogin} className="space-y-5">
               {/* Email */}
               <div>
                 <label
                   htmlFor="email"
-                  className="mb-2 block text-sm font-semibold text-[#062867]"
+                  className="mb-2 block text-sm font-semibold text-text-heading"
                 >
                   Email address
                 </label>
@@ -105,8 +143,11 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   placeholder="you@example.com"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                   required
-                  className="h-12 w-full rounded-xl border border-[#d4ecfa] bg-white px-4 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                  autoComplete="email"
+                  className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                 />
               </div>
 
@@ -115,14 +156,14 @@ export default function LoginPage() {
                 <div className="mb-2 flex items-center justify-between">
                   <label
                     htmlFor="password"
-                    className="text-sm font-semibold text-[#062867]"
+                    className="text-sm font-semibold text-text-heading"
                   >
                     Password
                   </label>
 
                   <button
                     type="button"
-                    className="text-xs font-semibold text-[#0b6fd0] transition hover:text-[#062867]"
+                    className="text-xs font-semibold text-brand-teal transition hover:text-brand-teal-hover"
                   >
                     Forgot password?
                   </button>
@@ -133,14 +174,17 @@ export default function LoginPage() {
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     placeholder="Enter your password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
                     required
-                    className="h-12 w-full rounded-xl border border-[#d4ecfa] bg-white px-4 pr-12 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                    autoComplete="current-password"
+                    className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8ca5b8] transition hover:text-[#0b6fd0]"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-text-secondary transition hover:text-brand-teal"
                     aria-label={
                       showPassword ? 'Hide password' : 'Show password'
                     }
@@ -152,34 +196,48 @@ export default function LoginPage() {
 
               {/* Remember Me */}
               <div>
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-[#64728b]">
-                  <input type="checkbox" className="h-4 w-4 accent-[#0b6fd0]" />
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-text-secondary">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-brand-teal"
+                  />
                   Remember me
                 </label>
               </div>
 
+              {/* Error Message */}
+              {error && (
+                <p
+                  role="alert"
+                  className="text-sm text-red-600"
+                >
+                  {error}
+                </p>
+              )}
+
               {/* Sign In */}
               <button
                 type="submit"
-                className="h-12 w-full rounded-xl bg-[#0b6fd0] text-sm font-bold text-[#041d4d] shadow-lg shadow-[#0b6fd0]/20 transition hover:bg-[#1a86eb] active:scale-[0.99]"
+                disabled={loading}
+                className="h-12 w-full rounded-xl bg-brand-teal text-sm font-bold text-white shadow-lg shadow-[0_10px_24px_var(--shadow-teal)] transition hover:bg-brand-teal-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
               >
-                Sign in
+                {loading ? 'Signing in...' : 'Sign in'}
               </button>
             </form>
 
             {/* Divider */}
             <div className="my-6 flex items-center gap-4">
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
-              <span className="text-xs font-medium text-[#8ca5b8]">
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span className="text-xs font-medium text-text-secondary">
                 OR CONTINUE WITH
               </span>
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
+              <div className="h-px flex-1 bg-border-subtle" />
             </div>
 
             {/* Google Login */}
             <button
               type="button"
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#d4ecfa] bg-white text-sm font-semibold text-[#041d4d] transition hover:border-[#0b6fd0] hover:bg-[#edf7fd] active:scale-[0.99]"
+              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-card-surface text-sm font-semibold text-text-heading transition hover:border-brand-teal hover:bg-soft-aqua/40 active:scale-[0.99]"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -208,11 +266,11 @@ export default function LoginPage() {
             </button>
 
             {/* Register */}
-            <p className="mt-8 text-center text-sm text-[#8ca5b8]">
+            <p className="mt-8 text-center text-sm text-text-secondary">
               Don't have an account?{' '}
               <Link
                 href="/register"
-                className="font-bold text-[#0b6fd0] transition hover:text-[#062867]"
+                className="font-bold text-brand-teal transition hover:text-brand-teal-hover"
               >
                 Create account
               </Link>
@@ -220,11 +278,11 @@ export default function LoginPage() {
 
             {/* Footer */}
             <div className="mt-8 flex items-center gap-4">
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
-              <span className="text-xs font-semibold tracking-widest text-[#8ca5b8]">
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span className="text-xs font-semibold tracking-widest text-text-secondary">
                 FRESHMART BD
               </span>
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
+              <div className="h-px flex-1 bg-border-subtle" />
             </div>
           </div>
         </section>

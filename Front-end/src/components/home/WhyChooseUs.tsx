@@ -34,26 +34,26 @@ const pillars = [
 
 export default function WhyChooseUs() {
   return (
-    <section className="border-y border-[#C6E6E1]/70 bg-[#F5FBFC] py-20">
+    <section className="border-y border-border-subtle bg-page-bg py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Left Column: Editorial Headline + Quality Photography */}
           <div className="lg:col-span-5">
-            <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#0B6FD0]">
+            <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
               The FreshMart Difference
             </span>
 
-            <h2 className="mt-3 text-3xl font-black leading-[1.1] tracking-tight text-[#062867] sm:text-4xl">
+            <h2 className="mt-3 text-3xl font-black leading-[1.1] tracking-tight text-text-heading sm:text-4xl">
               Good food should feel this easy.
             </h2>
 
-            <p className="mt-4 text-sm leading-relaxed text-[#062867]/70 sm:text-base">
+            <p className="mt-4 text-sm leading-relaxed text-text-secondary sm:text-base">
               A smoother, fresher way to shop for the everyday essentials that
               make home feel like home—sourced responsibly and delivered cold.
             </p>
 
             {/* Framed Editorial Produce Photo */}
-            <div className="relative mt-8 overflow-hidden rounded-3xl shadow-[0_18px_40px_rgba(6,40,103,0.1)] ring-1 ring-[#C6E6E1]">
+            <div className="relative mt-8 overflow-hidden rounded-3xl shadow-[0_18px_40px_var(--shadow-brand-md)] ring-1 ring-border-subtle">
               <img
                 src="https://images.pexels.com/photos/2255935/pexels-photo-2255935.jpeg?auto=compress&cs=tinysrgb&w=1200"
                 alt="Freshly harvested organic vegetables and greens"
@@ -62,20 +62,20 @@ export default function WhyChooseUs() {
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#062867]/75 via-transparent to-transparent"
+                className="absolute inset-0 bg-gradient-to-t from-text-heading/80 via-transparent to-transparent"
               />
               <div className="absolute bottom-4 left-5 right-5 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-extrabold text-white">
                     Daily Cold-Chain Sourcing
                   </p>
-                  <p className="text-[11px] text-[#BBEDEC]">
+                  <p className="text-[11px] text-soft-aqua">
                     Farm-to-door in Dhaka
                   </p>
                 </div>
                 <Link
                   href="/shop"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-[#062867] shadow-sm transition-colors hover:bg-[#BBEDEC]"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-card-surface px-4 py-2 text-xs font-extrabold text-text-heading shadow-sm transition-colors hover:bg-soft-aqua"
                 >
                   <span>Shop Fresh</span>
                   <ArrowRight size={13} />
@@ -86,23 +86,23 @@ export default function WhyChooseUs() {
 
           {/* Right Column: Clean 2x2 Hairline-Divided Pillars */}
           <div className="lg:col-span-7">
-            <div className="grid grid-cols-1 divide-y divide-[#C6E6E1] border-y border-[#C6E6E1] sm:grid-cols-2 sm:divide-y-0">
+            <div className="grid grid-cols-1 divide-y divide-border-subtle border-y border-border-subtle sm:grid-cols-2 sm:divide-y-0">
               {pillars.map(({ icon: Icon, title, text }, idx) => (
                 <div
                   key={title}
                   className={`group py-8 transition-colors duration-200 sm:p-8 ${
-                    idx % 2 === 0 ? "sm:border-r sm:border-[#C6E6E1]" : ""
-                  } ${idx < 2 ? "sm:border-b sm:border-[#C6E6E1]" : ""}`}
+                    idx % 2 === 0 ? "sm:border-r sm:border-border-subtle" : ""
+                  } ${idx < 2 ? "sm:border-b sm:border-border-subtle" : ""}`}
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#062867] text-white shadow-[0_8px_18px_rgba(6,40,103,0.18)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:bg-[#0B6FD0]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-teal text-white shadow-[0_8px_18px_var(--shadow-teal)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:bg-brand-teal-hover">
                     <Icon size={22} strokeWidth={2.1} />
                   </div>
 
-                  <h3 className="mt-6 text-lg font-extrabold tracking-tight text-[#062867]">
+                  <h3 className="mt-6 text-lg font-extrabold tracking-tight text-text-heading">
                     {title}
                   </h3>
 
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#062867]/70">
+                  <p className="mt-2.5 text-sm leading-relaxed text-text-secondary">
                     {text}
                   </p>
                 </div>

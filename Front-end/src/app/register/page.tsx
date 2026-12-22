@@ -1,96 +1,134 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 
 export default function RegisterPage() {
+  const router = useRouter();
+
   const [step, setStep] = useState(1);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const [formData, setFormData] = useState({
     firstName: '',
     email: '',
+    phone: '',
     password: '',
     confirmPassword: '',
     address: '',
   });
 
-  const updateField = (field: string, value: string) => {
+  const updateField = (field: keyof typeof formData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    setError('');
   };
 
-  const handleNext = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleNext = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError('');
     setStep(2);
   };
 
-  const handleBack = () => setStep(1);
+  const handleBack = () => {
+    setError('');
+    setStep(1);
+  };
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setError('');
 
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match.');
+      setError('Passwords do not match.');
       return;
     }
 
-    console.log(formData);
+    setLoading(true);
+
+    try {
+      const response = await fetch('/api/users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || 'Registration failed.');
+      }
+
+      router.push('/login?registered=true');
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to register. Please try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <main className="relative isolate min-h-dvh w-full overflow-hidden bg-[#f5fbfc]">
+    <main className="relative isolate min-h-dvh w-full overflow-hidden bg-page-bg">
       {/* Background */}
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-1/2 bg-[#0b6fd0] lg:block" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-1/2 bg-text-heading lg:block" />
 
       <div className="relative z-10 mx-auto grid min-h-dvh max-w-7xl grid-cols-1 px-3.5 sm:px-6 lg:grid-cols-2 lg:px-8">
         {/* LEFT SIDE */}
-        <section className="relative hidden min-h-dvh flex-col justify-between overflow-hidden py-10 pr-10 text-[#041d4d] lg:flex">
+        <section className="relative hidden min-h-dvh flex-col justify-between overflow-hidden py-10 pr-10 text-white lg:flex">
           <Link
             href="/"
             className="relative z-10 inline-flex items-center gap-3"
           >
             <span className="text-3xl">🛒</span>
-            <span className="text-2xl font-extrabold tracking-tight text-[#A3B18A]">
+            <span className="text-2xl font-extrabold tracking-tight text-white">
               FreshMart BD
             </span>
           </Link>
 
           <div className="relative z-10 max-w-lg">
-            <p className="mb-5 text-sm font-bold uppercase tracking-[0.25em] text-[#A3B18A]">
+            <p className="mb-5 text-sm font-bold uppercase tracking-[0.25em] text-soft-aqua">
               Join FreshMart BD
             </p>
 
-            <h1 className="text-5xl font-black leading-tight tracking-tight text-[#A3B18A] xl:text-6xl">
+            <h1 className="text-5xl font-black leading-tight tracking-tight text-white xl:text-6xl">
               Start fresh.
               <br />
-              Shop better.
+              <span className="text-brand-aqua">Shop better.</span>
             </h1>
 
-            <p className="mt-6 max-w-md text-base leading-7 text-[#062867]">
+            <p className="mt-6 max-w-md text-base leading-7 text-white/85">
               Create your account and discover a simpler way to shop for your
               everyday essentials. Fresh choices are just a few clicks away.
             </p>
 
             <div className="mt-10 flex items-center gap-3">
-              <div className="h-2 w-10 rounded-full bg-[#041d4d]" />
-              <div className="h-2 w-2 rounded-full bg-[#041d4d]/30" />
-              <div className="h-2 w-2 rounded-full bg-[#041d4d]/30" />
+              <div className="h-2 w-10 rounded-full bg-brand-aqua" />
+              <div className="h-2 w-2 rounded-full bg-white/30" />
+              <div className="h-2 w-2 rounded-full bg-white/30" />
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center justify-between text-sm font-medium text-[#062867]">
+          <div className="relative z-10 flex items-center justify-between text-sm font-medium text-soft-aqua">
             <span>© 2026 FreshMart BD</span>
             <span>Freshness delivered.</span>
           </div>
 
-          <div className="pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full border-[50px] border-[#041d4d]/10" />
-          <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full border-[60px] border-[#041d4d]/10" />
+          <div className="pointer-events-none absolute -right-24 top-24 h-80 w-80 rounded-full border-[50px] border-brand-aqua/15" />
+          <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full border-[60px] border-brand-aqua/15" />
         </section>
 
         {/* RIGHT SIDE */}
-        <section className="flex min-h-dvh items-center justify-center bg-[#f5fbfc] py-8 lg:py-10">
+        <section className="flex min-h-dvh items-center justify-center bg-page-bg py-8 lg:py-10">
           <div className="ml-auto w-full max-w-md">
             {/* Mobile Logo */}
             <Link
@@ -98,22 +136,22 @@ export default function RegisterPage() {
               className="mb-8 flex items-center justify-center gap-2 lg:hidden"
             >
               <span className="text-3xl">🛒</span>
-              <span className="text-2xl font-extrabold text-[#062867]">
+              <span className="text-2xl font-extrabold text-text-heading">
                 FreshMart BD
               </span>
             </Link>
 
             {/* Heading */}
             <div className="mb-7">
-              <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-[#0b6fd0]">
+              <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-brand-teal">
                 Get started
               </p>
 
-              <h2 className="text-3xl font-extrabold tracking-tight text-[#041d4d]">
+              <h2 className="text-3xl font-extrabold tracking-tight text-text-heading">
                 Create your account
               </h2>
 
-              <p className="mt-3 text-sm leading-6 text-[#8ca5b8]">
+              <p className="mt-3 text-sm leading-6 text-text-secondary">
                 Complete these two simple steps to join FreshMart BD.
               </p>
             </div>
@@ -122,13 +160,13 @@ export default function RegisterPage() {
             <div className="mb-8">
               <div className="mb-3 flex items-center justify-between">
                 <span
-                  className={`text-sm font-bold ${step === 1 ? 'text-[#0b6fd0]' : 'text-[#8ca5b8]'}`}
+                  className={`text-sm font-bold ${step === 1 ? 'text-brand-teal' : 'text-text-secondary'}`}
                 >
                   Step 1 · Personal Information
                 </span>
 
                 <span
-                  className={`text-sm font-bold ${step === 2 ? 'text-[#0b6fd0]' : 'text-[#8ca5b8]'}`}
+                  className={`text-sm font-bold ${step === 2 ? 'text-brand-teal' : 'text-text-secondary'}`}
                 >
                   Step 2 · Account Details
                 </span>
@@ -136,10 +174,10 @@ export default function RegisterPage() {
 
               <div className="flex gap-2">
                 <div
-                  className={`h-1.5 flex-1 rounded-full ${step >= 1 ? 'bg-[#0b6fd0]' : 'bg-[#d4ecfa]'}`}
+                  className={`h-1.5 flex-1 rounded-full ${step >= 1 ? 'bg-brand-teal' : 'bg-border-subtle'}`}
                 />
                 <div
-                  className={`h-1.5 flex-1 rounded-full ${step >= 2 ? 'bg-[#0b6fd0]' : 'bg-[#d4ecfa]'}`}
+                  className={`h-1.5 flex-1 rounded-full ${step >= 2 ? 'bg-brand-teal' : 'bg-border-subtle'}`}
                 />
               </div>
             </div>
@@ -150,7 +188,7 @@ export default function RegisterPage() {
                 <div>
                   <label
                     htmlFor="firstName"
-                    className="mb-2 block text-sm font-semibold text-[#062867]"
+                    className="mb-2 block text-sm font-semibold text-text-heading"
                   >
                     First name
                   </label>
@@ -163,14 +201,14 @@ export default function RegisterPage() {
                     required
                     value={formData.firstName}
                     onChange={(e) => updateField('firstName', e.target.value)}
-                    className="h-12 w-full rounded-xl border border-[#d4ecfa] bg-white px-4 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                    className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="email"
-                    className="mb-2 block text-sm font-semibold text-[#062867]"
+                    className="mb-2 block text-sm font-semibold text-text-heading"
                   >
                     Email address
                   </label>
@@ -183,13 +221,33 @@ export default function RegisterPage() {
                     required
                     value={formData.email}
                     onChange={(e) => updateField('email', e.target.value)}
-                    className="h-12 w-full rounded-xl border border-[#d4ecfa] bg-white px-4 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                    className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="phone"
+                    className="mb-2 block text-sm font-semibold text-text-heading"
+                  >
+                    Phone number
+                  </label>
+
+                  <input
+                    id="phone"
+                    type="tel"
+                    placeholder="Enter your phone number"
+                    autoComplete="tel"
+                    required
+                    value={formData.phone}
+                    onChange={(e) => updateField('phone', e.target.value)}
+                    className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0b6fd0] text-sm font-bold text-[#041d4d] shadow-lg shadow-[#0b6fd0]/20 transition hover:bg-[#1a86eb] active:scale-[0.99]"
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-teal text-sm font-bold text-white shadow-lg shadow-[0_10px_24px_var(--shadow-teal)] transition hover:bg-brand-teal-hover active:scale-[0.99]"
                 >
                   Continue
                   <ArrowRight size={18} />
@@ -204,7 +262,7 @@ export default function RegisterPage() {
                 <div>
                   <label
                     htmlFor="password"
-                    className="mb-2 block text-sm font-semibold text-[#062867]"
+                    className="mb-2 block text-sm font-semibold text-text-heading"
                   >
                     Password
                   </label>
@@ -218,13 +276,13 @@ export default function RegisterPage() {
                       required
                       value={formData.password}
                       onChange={(e) => updateField('password', e.target.value)}
-                      className="h-12 w-full rounded-xl border border-[#d4ecfa] bg-white px-4 pr-12 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                      className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                     />
 
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8ca5b8] hover:text-[#0b6fd0]"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-text-secondary hover:text-brand-teal"
                       aria-label={
                         showPassword ? 'Hide password' : 'Show password'
                       }
@@ -238,7 +296,7 @@ export default function RegisterPage() {
                 <div>
                   <label
                     htmlFor="confirmPassword"
-                    className="mb-2 block text-sm font-semibold text-[#062867]"
+                    className="mb-2 block text-sm font-semibold text-text-heading"
                   >
                     Confirm password
                   </label>
@@ -254,7 +312,7 @@ export default function RegisterPage() {
                       onChange={(e) =>
                         updateField('confirmPassword', e.target.value)
                       }
-                      className="h-12 w-full rounded-xl border border-[#d4ecfa] bg-white px-4 pr-12 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                      className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                     />
 
                     <button
@@ -262,7 +320,7 @@ export default function RegisterPage() {
                       onClick={() =>
                         setShowConfirmPassword(!showConfirmPassword)
                       }
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8ca5b8] hover:text-[#0b6fd0]"
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-text-secondary hover:text-brand-teal"
                       aria-label={
                         showConfirmPassword ? 'Hide password' : 'Show password'
                       }
@@ -280,7 +338,7 @@ export default function RegisterPage() {
                 <div>
                   <label
                     htmlFor="address"
-                    className="mb-2 block text-sm font-semibold text-[#062867]"
+                    className="mb-2 block text-sm font-semibold text-text-heading"
                   >
                     Delivery address
                   </label>
@@ -293,29 +351,39 @@ export default function RegisterPage() {
                     rows={3}
                     value={formData.address}
                     onChange={(e) => updateField('address', e.target.value)}
-                    className="w-full resize-none rounded-xl border border-[#d4ecfa] bg-white px-4 py-3 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                    className="w-full resize-none rounded-xl border border-border-subtle bg-card-surface px-4 py-3 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                   />
                 </div>
 
+                {/* API Error */}
+                {error && (
+                  <p
+                    role="alert"
+                    className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600"
+                  >
+                    {error}
+                  </p>
+                )}
+
                 {/* Terms */}
-                <label className="flex cursor-pointer items-start gap-2 text-sm leading-5 text-[#64728b]">
+                <label className="flex cursor-pointer items-start gap-2 text-sm leading-5 text-text-secondary">
                   <input
                     type="checkbox"
                     required
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#0b6fd0]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-brand-teal"
                   />
                   <span>
                     I agree to the{' '}
                     <Link
                       href="/terms"
-                      className="font-semibold text-[#0b6fd0] hover:text-[#062867]"
+                      className="font-semibold text-brand-teal hover:text-brand-teal-hover"
                     >
                       Terms of Service
                     </Link>{' '}
                     and{' '}
                     <Link
                       href="/privacy"
-                      className="font-semibold text-[#0b6fd0] hover:text-[#062867]"
+                      className="font-semibold text-brand-teal hover:text-brand-teal-hover"
                     >
                       Privacy Policy
                     </Link>
@@ -328,7 +396,8 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={handleBack}
-                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[#d4ecfa] bg-white text-sm font-bold text-[#062867] transition hover:bg-[#edf7fd]"
+                    disabled={loading}
+                    className="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-border-subtle bg-card-surface text-sm font-bold text-text-heading transition hover:bg-soft-aqua/40 disabled:opacity-60"
                   >
                     <ArrowLeft size={18} />
                     Back
@@ -336,10 +405,11 @@ export default function RegisterPage() {
 
                   <button
                     type="submit"
-                    className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-[#0b6fd0] text-sm font-bold text-[#041d4d] shadow-lg shadow-[#0b6fd0]/20 transition hover:bg-[#1a86eb] active:scale-[0.99]"
+                    disabled={loading}
+                    className="flex h-12 flex-[2] items-center justify-center gap-2 rounded-xl bg-brand-teal text-sm font-bold text-white shadow-lg shadow-[0_10px_24px_var(--shadow-teal)] transition hover:bg-brand-teal-hover active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    Create account
-                    <Check size={18} />
+                    {loading ? 'Creating account...' : 'Create account'}
+                    {!loading && <Check size={18} />}
                   </button>
                 </div>
               </form>
@@ -347,16 +417,16 @@ export default function RegisterPage() {
 
             {/* Google Sign Up */}
             <div className="my-6 flex items-center gap-4">
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
-              <span className="text-xs font-medium text-[#8ca5b8]">
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span className="text-xs font-medium text-text-secondary">
                 OR SIGN UP WITH
               </span>
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
+              <div className="h-px flex-1 bg-border-subtle" />
             </div>
 
             <button
               type="button"
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-[#d4ecfa] bg-white text-sm font-semibold text-[#041d4d] transition hover:border-[#0b6fd0] hover:bg-[#edf7fd] active:scale-[0.99]"
+              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-card-surface text-sm font-semibold text-text-heading transition hover:border-brand-teal hover:bg-soft-aqua/40 active:scale-[0.99]"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -385,11 +455,11 @@ export default function RegisterPage() {
             </button>
 
             {/* Login Link */}
-            <p className="mt-6 text-center text-sm text-[#8ca5b8]">
+            <p className="mt-6 text-center text-sm text-text-secondary">
               Already have an account?{' '}
               <Link
                 href="/login"
-                className="font-bold text-[#0b6fd0] transition hover:text-[#062867]"
+                className="font-bold text-brand-teal transition hover:text-brand-teal-hover"
               >
                 Sign in
               </Link>
@@ -397,11 +467,11 @@ export default function RegisterPage() {
 
             {/* Footer */}
             <div className="mt-6 flex items-center gap-4">
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
-              <span className="text-xs font-semibold tracking-widest text-[#8ca5b8]">
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span className="text-xs font-semibold tracking-widest text-text-secondary">
                 FRESHMART BD
               </span>
-              <div className="h-px flex-1 bg-[#d4ecfa]" />
+              <div className="h-px flex-1 bg-border-subtle" />
             </div>
           </div>
         </section>

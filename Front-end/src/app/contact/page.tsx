@@ -35,20 +35,20 @@ export default function ContactPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f5fbfc]">
+    <main className="min-h-screen bg-page-bg">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         {/* Hero Heading */}
         <div className="mb-12 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full bg-[#edf7fd] px-4 py-2 text-sm font-semibold text-[#0b6fd0]">
+          <span className="inline-flex items-center gap-2 rounded-full bg-soft-aqua px-4 py-2 text-sm font-semibold text-brand-teal">
             <MessageCircle size={16} />
             We'd Love to Hear From You
           </span>
 
-          <h1 className="mt-5 text-3xl font-bold tracking-tight text-[#041d4d] sm:text-4xl lg:text-5xl">
+          <h1 className="mt-5 text-3xl font-bold tracking-tight text-text-heading sm:text-4xl lg:text-5xl">
             Get in Touch With Us
           </h1>
 
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#8ca5b8] sm:text-base">
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-text-secondary sm:text-base">
             Have a question about our products or need help with an order? Our
             team is here to help you with anything you need.
           </p>
@@ -57,11 +57,11 @@ export default function ContactPage() {
         {/* Contact Layout */}
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
           {/* Contact Information */}
-          <section className="relative overflow-hidden rounded-2xl bg-[#0b6fd0] p-7 text-white sm:p-9 lg:col-span-2">
+          <section className="relative overflow-hidden rounded-2xl bg-text-heading p-7 text-white sm:p-9 lg:col-span-2">
             <div className="relative z-10">
               <h2 className="text-2xl font-bold">Contact Information</h2>
 
-              <p className="mt-3 text-sm leading-7 text-blue-100">
+              <p className="mt-3 text-sm leading-7 text-soft-aqua">
                 Reach out to us through any of the following channels. We're
                 always happy to assist you.
               </p>
@@ -69,16 +69,16 @@ export default function ContactPage() {
               <div className="mt-10 space-y-8">
                 {/* Email */}
                 <div className="flex items-start gap-4">
-                  <div className="rounded-xl bg-white/15 p-3">
+                  <div className="rounded-xl bg-white/15 p-3 text-brand-aqua">
                     <Mail size={21} />
                   </div>
 
                   <div>
-                    <p className="text-sm text-blue-100">Email Us</p>
+                    <p className="text-sm text-soft-aqua">Email Us</p>
 
                     <a
                       href="mailto:hello@aiub.edu"
-                      className="mt-1 block font-semibold transition hover:text-blue-100"
+                      className="mt-1 block font-semibold transition hover:text-soft-aqua"
                     >
                       hello@aiub.edu
                     </a>
@@ -87,12 +87,12 @@ export default function ContactPage() {
 
                 {/* Phone */}
                 <div className="flex items-start gap-4">
-                  <div className="rounded-xl bg-white/15 p-3">
+                  <div className="rounded-xl bg-white/15 p-3 text-brand-aqua">
                     <Phone size={21} />
                   </div>
 
                   <div>
-                    <p className="text-sm text-blue-100">Call Us</p>
+                    <p className="text-sm text-soft-aqua">Call Us</p>
 
                     <p className="mt-1 font-semibold">+880 1XXX-XXXXXX</p>
                   </div>
@@ -100,12 +100,12 @@ export default function ContactPage() {
 
                 {/* Location */}
                 <div className="flex items-start gap-4">
-                  <div className="rounded-xl bg-white/15 p-3">
+                  <div className="rounded-xl bg-white/15 p-3 text-brand-aqua">
                     <MapPin size={21} />
                   </div>
 
                   <div>
-                    <p className="text-sm text-blue-100">Our Location</p>
+                    <p className="text-sm text-soft-aqua">Our Location</p>
 
                     <p className="mt-1 font-semibold">Dhaka, Bangladesh</p>
                   </div>
@@ -113,12 +113,12 @@ export default function ContactPage() {
 
                 {/* Working Hours */}
                 <div className="flex items-start gap-4">
-                  <div className="rounded-xl bg-white/15 p-3">
+                  <div className="rounded-xl bg-white/15 p-3 text-brand-aqua">
                     <Clock size={21} />
                   </div>
 
                   <div>
-                    <p className="text-sm text-blue-100">Working Hours</p>
+                    <p className="text-sm text-soft-aqua">Working Hours</p>
 
                     <p className="mt-1 font-semibold">Everyday, 9 AM – 10 PM</p>
                   </div>
@@ -133,7 +133,7 @@ export default function ContactPage() {
                   <a
                     href="#"
                     aria-label="Facebook"
-                    className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/15 text-sm font-bold transition hover:bg-white hover:text-[#0b6fd0]"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/15 text-sm font-bold transition hover:bg-card-surface hover:text-brand-teal"
                   >
                     f
                   </a>
@@ -141,7 +141,7 @@ export default function ContactPage() {
                   <a
                     href="#"
                     aria-label="Instagram"
-                    className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/15 text-sm font-bold transition hover:bg-white hover:text-[#0b6fd0]"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/15 text-sm font-bold transition hover:bg-card-surface hover:text-brand-teal"
                   >
                     IG
                   </a>
@@ -150,19 +150,19 @@ export default function ContactPage() {
             </div>
 
             {/* Decorative Circles */}
-            <div className="absolute -bottom-20 -right-16 h-64 w-64 rounded-full border-[35px] border-white/10" />
+            <div className="absolute -bottom-20 -right-16 h-64 w-64 rounded-full border-[35px] border-brand-aqua/15" />
 
-            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/5" />
+            <div className="absolute -right-10 -top-16 h-48 w-48 rounded-full bg-brand-aqua/10" />
           </section>
 
           {/* Contact Form */}
-          <section className="rounded-2xl border border-[#d4ecfa] bg-white p-7 shadow-sm sm:p-9 lg:col-span-3">
+          <section className="rounded-2xl border border-border-subtle bg-card-surface p-7 shadow-sm sm:p-9 lg:col-span-3">
             <div className="mb-8">
-              <h2 className="text-2xl font-bold text-[#041d4d]">
+              <h2 className="text-2xl font-bold text-text-heading">
                 Send Us a Message
               </h2>
 
-              <p className="mt-2 text-sm text-[#8ca5b8]">
+              <p className="mt-2 text-sm text-text-secondary">
                 Fill out the form below and we'll get back to you soon.
               </p>
             </div>
@@ -171,7 +171,7 @@ export default function ContactPage() {
               {/* Name and Email */}
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#041d4d]">
+                  <label className="mb-2 block text-sm font-semibold text-text-heading">
                     Your Name
                   </label>
 
@@ -182,12 +182,12 @@ export default function ContactPage() {
                     onChange={handleChange}
                     placeholder="Enter your name"
                     required
-                    className="w-full rounded-xl border border-[#d4ecfa] bg-[#f5fbfc] px-4 py-3.5 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:bg-white"
+                    className="w-full rounded-xl border border-border-subtle bg-page-bg px-4 py-3.5 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:bg-card-surface"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#041d4d]">
+                  <label className="mb-2 block text-sm font-semibold text-text-heading">
                     Email Address
                   </label>
 
@@ -198,14 +198,14 @@ export default function ContactPage() {
                     onChange={handleChange}
                     placeholder="Enter your email"
                     required
-                    className="w-full rounded-xl border border-[#d4ecfa] bg-[#f5fbfc] px-4 py-3.5 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:bg-white"
+                    className="w-full rounded-xl border border-border-subtle bg-page-bg px-4 py-3.5 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:bg-card-surface"
                   />
                 </div>
               </div>
 
               {/* Subject */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#041d4d]">
+                <label className="mb-2 block text-sm font-semibold text-text-heading">
                   Subject
                 </label>
 
@@ -216,13 +216,13 @@ export default function ContactPage() {
                   onChange={handleChange}
                   placeholder="What is this about?"
                   required
-                  className="w-full rounded-xl border border-[#d4ecfa] bg-[#f5fbfc] px-4 py-3.5 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:bg-white"
+                  className="w-full rounded-xl border border-border-subtle bg-page-bg px-4 py-3.5 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:bg-card-surface"
                 />
               </div>
 
               {/* Message */}
               <div>
-                <label className="mb-2 block text-sm font-semibold text-[#041d4d]">
+                <label className="mb-2 block text-sm font-semibold text-text-heading">
                   Your Message
                 </label>
 
@@ -233,14 +233,14 @@ export default function ContactPage() {
                   placeholder="Write your message here..."
                   rows={6}
                   required
-                  className="w-full resize-none rounded-xl border border-[#d4ecfa] bg-[#f5fbfc] px-4 py-3.5 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:bg-white"
+                  className="w-full resize-none rounded-xl border border-border-subtle bg-page-bg px-4 py-3.5 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:bg-card-surface"
                 />
               </div>
 
               {/* Submit Button */}
               <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0b6fd0] py-4 font-semibold text-white transition hover:bg-[#1a86eb] sm:w-auto sm:px-8"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-teal py-4 font-semibold text-white transition hover:bg-brand-teal-hover sm:w-auto sm:px-8"
               >
                 Send Message
                 <Send size={17} />
@@ -250,19 +250,19 @@ export default function ContactPage() {
         </div>
 
         {/* Bottom Section */}
-        <div className="mt-10 rounded-2xl border border-[#d4ecfa] bg-white p-7 text-center sm:p-10">
-          <h2 className="text-xl font-bold text-[#041d4d]">
+        <div className="mt-10 rounded-2xl border border-border-subtle bg-card-surface p-7 text-center sm:p-10">
+          <h2 className="text-xl font-bold text-text-heading">
             Need Help With Your Order?
           </h2>
 
-          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-[#8ca5b8]">
+          <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-text-secondary">
             Our support team is ready to help you with product questions,
             delivery information, and order-related concerns.
           </p>
 
           <a
             href="mailto:hello@aiub.edu"
-            className="mt-5 inline-flex items-center gap-2 font-semibold text-[#0b6fd0] transition hover:text-[#1a86eb]"
+            className="mt-5 inline-flex items-center gap-2 font-semibold text-brand-teal transition hover:text-brand-teal-hover"
           >
             Email Our Support Team
             <ArrowRight size={17} />

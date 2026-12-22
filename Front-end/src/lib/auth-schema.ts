@@ -1,31 +1,30 @@
 import { z } from "zod";
 
 export const signInSchema = z.object({
-  identifier: z
+  email: z
     .string()
     .trim()
-    .min(1, "Enter your university email or employee ID.")
-    .refine(
-      (value) => !value.includes("@") || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
-      "Enter a valid email address or employee ID.",
-    ),
-  password: z.string().min(1, "Enter your password."),
+    .email("Enter a valid email address."),
+  password: z
+    .string()
+    .min(1, "Enter your password."),
 });
 
 export const authSessionSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-  tokenType: z.literal("Bearer"),
-  expiresIn: z.number().positive(),
-  refreshTokenExpiresAt: z.string().min(1),
-  sessionId: z.string().min(1),
+  message: z.string(),
+
+  access_token: z.string().min(1),
+  refresh_token: z.string().min(1),
+  expires_in: z.number().positive(),
+  token_type: z.literal("Bearer"),
+
   user: z.object({
-    id: z.string(),
-    email: z.string().optional(),
-    name: z.string().optional(),
-    roles: z.array(z.string()),
-    permissions: z.array(z.string()),
-    rolePermissions: z.record(z.string(), z.array(z.string())).optional(),
+    id: z.string().min(1),
+    name: z.string(),
+    email: z.string().email(),
+    phone: z.string().nullable().optional(),
+    role: z.string(),
+    account_status: z.string(),
   }),
 });
 

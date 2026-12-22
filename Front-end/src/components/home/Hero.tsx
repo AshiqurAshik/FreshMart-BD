@@ -81,7 +81,7 @@ export default function Hero() {
     <section
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="group/hero relative isolate overflow-hidden bg-[#062867]"
+      className="group/hero relative isolate overflow-hidden bg-text-heading"
     >
       {/* Multi-Directional Cinematic Banner Transitions */}
       <AnimatePresence initial={false}>
@@ -116,11 +116,11 @@ export default function Hero() {
           {/* Floating Badge */}
           <motion.div
             variants={itemVariants}
-            className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-[#BBEDEC]/35 bg-[#062867]/60 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[#BBEDEC] shadow-sm backdrop-blur-md"
+            className="mb-5 inline-flex items-center gap-2.5 rounded-full border border-soft-aqua/35 bg-text-heading/70 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-soft-aqua shadow-sm backdrop-blur-md"
           >
             <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#42BCCB] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#42BCCB]" />
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-aqua opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-brand-aqua" />
             </span>
             Freshness delivered daily
           </motion.div>
@@ -132,7 +132,7 @@ export default function Hero() {
           >
             Fresh groceries.
             <br />
-            <span className="text-[#42BCCB]">Happier living.</span>
+            <span className="text-brand-aqua">Happier living.</span>
           </motion.h1>
 
           {/* Description */}
@@ -156,7 +156,7 @@ export default function Hero() {
             >
               <Link
                 href="/shop"
-                className="group inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#0B6FD0] to-[#1A86EB] px-7 py-3.5 text-sm font-bold text-white shadow-[0_8px_24px_rgba(11,111,208,0.35)] transition-colors duration-300 hover:from-[#1A86EB] hover:to-[#42BCCB] hover:shadow-[0_12px_28px_rgba(26,134,235,0.45)]"
+                className="group inline-flex items-center gap-2.5 rounded-full bg-brand-teal px-7 py-3.5 text-sm font-bold text-white shadow-[0_8px_24px_var(--shadow-teal)] transition-colors duration-300 hover:bg-brand-teal-hover hover:shadow-[0_12px_28px_var(--shadow-teal-lg)]"
               >
                 Shop groceries
                 <ArrowRight
@@ -173,7 +173,7 @@ export default function Hero() {
             >
               <Link
                 href="/categories"
-                className="inline-flex items-center gap-2 rounded-full border border-[#BBEDEC]/40 bg-[#062867]/50 px-7 py-3.5 text-sm font-bold text-white backdrop-blur-md transition-colors duration-300 hover:border-[#42BCCB] hover:bg-[#062867]/75"
+                className="inline-flex items-center gap-2 rounded-full border border-soft-aqua/40 bg-text-heading/60 px-7 py-3.5 text-sm font-bold text-white backdrop-blur-md transition-colors duration-300 hover:border-brand-aqua hover:bg-text-heading/85"
               >
                 Explore categories
               </Link>
@@ -189,7 +189,7 @@ export default function Hero() {
           <div
             role="tablist"
             aria-label="Banner slides"
-            className="flex items-center gap-2 rounded-full border border-white/20 bg-[#062867]/55 px-3 py-2 backdrop-blur-md"
+            className="flex items-center gap-2 rounded-full border border-white/20 bg-text-heading/65 px-3 py-2 backdrop-blur-md"
           >
             {bannerSlides.map((slide, index) => {
               const active = index === currentIndex;
@@ -211,7 +211,7 @@ export default function Hero() {
                         stiffness: 380,
                         damping: 30,
                       }}
-                      className="block h-2 w-8 rounded-full bg-[#42BCCB] shadow-[0_0_12px_rgba(66,188,203,0.85)]"
+                      className="block h-2 w-8 rounded-full bg-brand-aqua shadow-[0_0_12px_var(--shadow-aqua)]"
                     />
                   ) : (
                     <span className="block h-2 w-2 rounded-full bg-white/50 transition-colors hover:bg-white/85" />
@@ -230,7 +230,7 @@ export default function Hero() {
               transition={{ type: "spring", stiffness: 400, damping: 20 }}
               onClick={prevSlide}
               aria-label="Previous banner"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#BBEDEC]/35 bg-[#062867]/55 text-white backdrop-blur-md transition-colors duration-300 hover:border-[#42BCCB] hover:bg-[#0B6FD0]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-soft-aqua/35 bg-text-heading/65 text-white backdrop-blur-md transition-colors duration-300 hover:border-brand-aqua hover:bg-brand-teal"
             >
               <ChevronLeft size={18} />
             </motion.button>
@@ -241,7 +241,7 @@ export default function Hero() {
               transition={{ type: "spring", stiffness: 400, damping: 20 }}
               onClick={nextSlide}
               aria-label="Next banner"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#BBEDEC]/35 bg-[#062867]/55 text-white backdrop-blur-md transition-colors duration-300 hover:border-[#42BCCB] hover:bg-[#0B6FD0]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-soft-aqua/35 bg-text-heading/65 text-white backdrop-blur-md transition-colors duration-300 hover:border-brand-aqua hover:bg-brand-teal"
             >
               <ChevronRight size={18} />
             </motion.button>

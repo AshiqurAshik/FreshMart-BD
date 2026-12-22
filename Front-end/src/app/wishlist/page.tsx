@@ -92,13 +92,13 @@ export default function WishlistPage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#f5fbfc]">
+    <main className="min-h-screen bg-page-bg">
       {/* Page Header */}
-      <section className="border-b border-[#d4ecfa] bg-white">
+      <section className="border-b border-border-subtle bg-card-surface">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <Link
             href="/products"
-            className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-[#0b6fd0] transition hover:text-[#062867]"
+            className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-brand-teal transition hover:text-brand-teal-hover"
           >
             <ArrowLeft size={17} />
             Continue shopping
@@ -107,32 +107,32 @@ export default function WishlistPage() {
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
             <div>
               <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#edf7fd] text-[#0b6fd0]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft-aqua text-brand-teal">
                   <Heart size={23} />
                 </div>
 
-                <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#0b6fd0]">
+                <p className="text-sm font-bold uppercase tracking-[0.2em] text-brand-teal">
                   Your favorites
                 </p>
               </div>
 
-              <h1 className="text-3xl font-extrabold tracking-tight text-[#041d4d] sm:text-4xl">
+              <h1 className="text-3xl font-extrabold tracking-tight text-text-heading sm:text-4xl">
                 My Wishlist
               </h1>
 
-              <p className="mt-2 text-sm text-[#8ca5b8]">
+              <p className="mt-2 text-sm text-text-secondary">
                 Keep track of the products you love.
               </p>
             </div>
 
-            <div className="flex items-center gap-3 rounded-xl border border-[#d4ecfa] bg-[#f5fbfc] px-5 py-4">
-              <Heart size={20} className="text-[#0b6fd0]" />
+            <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-page-bg px-5 py-4">
+              <Heart size={20} className="text-brand-teal" />
 
               <div>
-                <p className="text-2xl font-extrabold text-[#041d4d]">
+                <p className="text-2xl font-extrabold text-text-heading">
                   {wishlist.length}
                 </p>
-                <p className="text-xs font-medium text-[#8ca5b8]">
+                <p className="text-xs font-medium text-text-secondary">
                   Saved products
                 </p>
               </div>
@@ -148,10 +148,10 @@ export default function WishlistPage() {
             {/* Toolbar */}
             <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <h2 className="text-lg font-bold text-[#041d4d]">
+                <h2 className="text-lg font-bold text-text-heading">
                   Saved items
                 </h2>
-                <p className="mt-1 text-sm text-[#8ca5b8]">
+                <p className="mt-1 text-sm text-text-secondary">
                   {wishlist.length} products in your wishlist
                 </p>
               </div>
@@ -159,7 +159,7 @@ export default function WishlistPage() {
               <div className="relative w-full sm:max-w-xs">
                 <Search
                   size={18}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8ca5b8]"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-text-secondary"
                 />
 
                 <input
@@ -167,7 +167,7 @@ export default function WishlistPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search wishlist..."
-                  className="h-11 w-full rounded-xl border border-[#d4ecfa] bg-white pl-11 pr-4 text-sm text-[#041d4d] outline-none transition placeholder:text-[#8ca5b8] focus:border-[#0b6fd0] focus:ring-4 focus:ring-[#0b6fd0]/10"
+                  className="h-11 w-full rounded-xl border border-border-subtle bg-card-surface pl-11 pr-4 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
                 />
               </div>
             </div>
@@ -178,10 +178,10 @@ export default function WishlistPage() {
                 {filteredWishlist.map((product) => (
                   <article
                     key={product.id}
-                    className="group overflow-hidden rounded-2xl border border-[#d4ecfa] bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#041d4d]/5"
+                    className="group overflow-hidden rounded-2xl border border-border-subtle bg-card-surface transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[0_12px_28px_var(--shadow-brand)]"
                   >
                     {/* Product Image */}
-                    <div className="relative aspect-[4/3] overflow-hidden bg-[#edf7fd]">
+                    <div className="relative aspect-[4/3] overflow-hidden bg-page-bg">
                       <img
                         src={product.image}
                         alt={product.name}
@@ -192,8 +192,8 @@ export default function WishlistPage() {
                       <span
                         className={`absolute left-3 top-3 rounded-full px-3 py-1 text-xs font-bold ${
                           product.inStock
-                            ? 'bg-white text-[#0b6fd0]'
-                            : 'bg-white text-[#8ca5b8]'
+                            ? 'bg-soft-aqua text-text-heading'
+                            : 'bg-card-surface text-text-secondary'
                         }`}
                       >
                         {product.inStock ? 'In Stock' : 'Out of Stock'}
@@ -204,7 +204,7 @@ export default function WishlistPage() {
                         type="button"
                         onClick={() => removeItem(product.id)}
                         aria-label={`Remove ${product.name} from wishlist`}
-                        className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#64728b] shadow-sm transition hover:bg-red-50 hover:text-red-500"
+                        className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-card-surface text-text-secondary shadow-sm transition hover:bg-error-soft hover:text-error"
                       >
                         <Trash2 size={17} />
                       </button>
@@ -212,22 +212,22 @@ export default function WishlistPage() {
 
                     {/* Product Details */}
                     <div className="p-5">
-                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#8ca5b8]">
+                      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-text-secondary">
                         {product.category}
                       </p>
 
-                      <h3 className="min-h-12 text-base font-bold text-[#041d4d] transition hover:text-[#0b6fd0]">
+                      <h3 className="min-h-12 text-base font-bold text-text-heading transition hover:text-brand-teal">
                         {product.name}
                       </h3>
 
                       {/* Price */}
                       <div className="mt-3 flex items-center gap-2">
-                        <span className="text-xl font-extrabold text-[#041d4d]">
+                        <span className="text-xl font-extrabold text-text-heading">
                           ৳{product.price}
                         </span>
 
                         {product.oldPrice && (
-                          <span className="text-sm text-[#8ca5b8] line-through">
+                          <span className="text-sm text-text-secondary line-through">
                             ৳{product.oldPrice}
                           </span>
                         )}
@@ -239,7 +239,7 @@ export default function WishlistPage() {
                           type="button"
                           disabled={!product.inStock}
                           onClick={() => addToCart(product.id)}
-                          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b6fd0] text-sm font-bold text-white transition hover:bg-[#1a86eb] disabled:cursor-not-allowed disabled:bg-[#d4ecfa] disabled:text-[#8ca5b8]"
+                          className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-brand-teal text-sm font-bold text-white transition hover:bg-brand-teal-hover disabled:cursor-not-allowed disabled:bg-border-subtle disabled:text-text-secondary"
                         >
                           {addedItems.includes(product.id) ? (
                             <>
@@ -258,7 +258,7 @@ export default function WishlistPage() {
                           type="button"
                           onClick={() => removeItem(product.id)}
                           aria-label="Remove from wishlist"
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#d4ecfa] text-[#8ca5b8] transition hover:border-red-200 hover:bg-red-50 hover:text-red-500"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle text-text-secondary transition hover:border-error-border hover:bg-error-soft hover:text-error"
                         >
                           <Trash2 size={17} />
                         </button>
@@ -268,32 +268,32 @@ export default function WishlistPage() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-2xl border border-[#d4ecfa] bg-white py-16 text-center">
-                <Search size={32} className="mx-auto text-[#8ca5b8]" />
-                <h3 className="mt-4 text-lg font-bold text-[#041d4d]">
+              <div className="rounded-2xl border border-border-subtle bg-card-surface py-16 text-center">
+                <Search size={32} className="mx-auto text-text-secondary" />
+                <h3 className="mt-4 text-lg font-bold text-text-heading">
                   No products found
                 </h3>
-                <p className="mt-2 text-sm text-[#8ca5b8]">
+                <p className="mt-2 text-sm text-text-secondary">
                   Try searching with a different product name.
                 </p>
               </div>
             )}
 
             {/* Wishlist Summary */}
-            <div className="mt-10 flex flex-col justify-between gap-5 rounded-2xl border border-[#d4ecfa] bg-white p-6 sm:flex-row sm:items-center">
+            <div className="mt-10 flex flex-col justify-between gap-5 rounded-2xl border border-border-subtle bg-card-surface p-6 sm:flex-row sm:items-center">
               <div>
-                <p className="text-sm font-medium text-[#8ca5b8]">
+                <p className="text-sm font-medium text-text-secondary">
                   Total wishlist value
                 </p>
 
-                <h3 className="mt-1 text-2xl font-extrabold text-[#041d4d]">
+                <h3 className="mt-1 text-2xl font-extrabold text-text-heading">
                   ৳{totalValue.toLocaleString('en-BD')}
                 </h3>
               </div>
 
               <Link
                 href="/products"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0b6fd0] px-6 text-sm font-bold text-white transition hover:bg-[#1a86eb]"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-teal px-6 text-sm font-bold text-white transition hover:bg-brand-teal-hover"
               >
                 Explore more products
                 <ArrowRight size={17} />
@@ -302,23 +302,23 @@ export default function WishlistPage() {
           </>
         ) : (
           /* Empty Wishlist */
-          <div className="flex min-h-[450px] flex-col items-center justify-center rounded-2xl border border-[#d4ecfa] bg-white px-5 py-16 text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-[#edf7fd]">
-              <Heart size={42} className="text-[#0b6fd0]" />
+          <div className="flex min-h-[450px] flex-col items-center justify-center rounded-2xl border border-border-subtle bg-card-surface px-5 py-16 text-center">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-soft-aqua">
+              <Heart size={42} className="text-brand-teal" />
             </div>
 
-            <h2 className="mt-7 text-2xl font-extrabold text-[#041d4d]">
+            <h2 className="mt-7 text-2xl font-extrabold text-text-heading">
               Your wishlist is empty
             </h2>
 
-            <p className="mt-3 max-w-sm text-sm leading-6 text-[#8ca5b8]">
+            <p className="mt-3 max-w-sm text-sm leading-6 text-text-secondary">
               You haven't saved any products yet. Explore our collection and add
               your favorite items here.
             </p>
 
             <Link
               href="/products"
-              className="mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#0b6fd0] px-7 text-sm font-bold text-white transition hover:bg-[#1a86eb]"
+              className="mt-7 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-brand-teal px-7 text-sm font-bold text-white transition hover:bg-brand-teal-hover"
             >
               <ShoppingBag size={18} />
               Explore Products

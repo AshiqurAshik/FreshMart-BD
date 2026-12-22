@@ -36,7 +36,7 @@ const announcements = [
 
 function FreshMartLogoMark() {
   return (
-    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B6FD0] via-[#1A86EB] to-[#42BCCB] text-white shadow-[0_8px_20px_rgba(26,134,235,0.3)] ring-1 ring-inset ring-white/25 transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_26px_rgba(66,188,203,0.38)] sm:h-11 sm:w-11 sm:rounded-2xl">
+    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-text-heading via-brand-teal-hover to-brand-teal text-white shadow-[0_8px_20px_var(--shadow-teal)] ring-1 ring-inset ring-white/25 transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_26px_var(--shadow-aqua)] sm:h-11 sm:w-11 sm:rounded-2xl">
       <svg
         viewBox="0 0 32 32"
         fill="none"
@@ -54,20 +54,20 @@ function FreshMartLogoMark() {
         />
         <path
           d="M16 16.5C16 10.8 19.6 6.2 25 5.5C25 11.4 21.4 16.5 16 16.5Z"
-          fill="#062867"
-          stroke="#BBEDEC"
+          fill="#164E63"
+          stroke="#CCFBF1"
           strokeWidth="1.5"
           strokeLinejoin="round"
         />
         <path
           d="M16.5 16C18.8 13.4 21 10.8 23.8 7.5"
-          stroke="#42BCCB"
+          stroke="#00BFA6"
           strokeWidth="1.6"
           strokeLinecap="round"
         />
         <path
           d="M10.5 7.5C10.5 7.5 7.5 10.8 7.5 12.8C7.5 14.4569 8.84315 15.8 10.5 15.8C12.1569 15.8 13.5 14.4569 13.5 12.8C13.5 10.8 10.5 7.5 10.5 7.5Z"
-          fill="#BBEDEC"
+          fill="#00BFA6"
         />
       </svg>
     </span>
@@ -161,21 +161,21 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-[#C6E6E1]/60 bg-white/95 shadow-[0_8px_30px_rgba(6,40,103,0.05)] backdrop-blur-md">
+      <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-border-subtle bg-card-surface/95 shadow-[0_8px_30px_var(--shadow-brand)] backdrop-blur-md">
         {/* Rotating Announcement Bar */}
-        <div className="relative overflow-hidden bg-gradient-to-r from-[#062867] via-[#0B6FD0] to-[#1A86EB] px-3 py-2 text-white sm:px-4">
+        <div className="relative overflow-hidden bg-gradient-to-r from-text-heading via-brand-teal-hover to-brand-teal px-3 py-2 text-white sm:px-4">
           <div
             className={`mx-auto flex max-w-7xl items-center justify-center gap-1.5 text-center text-[11px] font-medium leading-snug tracking-wide transition-all duration-300 sm:gap-2 sm:text-[13px] ${
               isFading ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
             }`}
           >
-            <Sparkles size={13} className="shrink-0 text-[#BBEDEC]" />
+            <Sparkles size={13} className="shrink-0 text-soft-aqua" />
             <span className="line-clamp-1">
               {announcements[announcementIdx]}
             </span>
             <ArrowRight
               size={13}
-              className="hidden shrink-0 text-[#BBEDEC] md:block"
+              className="hidden shrink-0 text-soft-aqua md:block"
             />
           </div>
         </div>
@@ -192,14 +192,14 @@ export default function Navbar() {
 
             <span className="flex flex-col">
               <span className="flex items-center gap-1 leading-none sm:gap-1.5">
-                <span className="text-lg font-black tracking-tight text-[#062867] sm:text-[21px]">
+                <span className="text-lg font-black tracking-tight text-text-heading sm:text-[21px]">
                   FreshMart
                 </span>
-                <span className="rounded bg-[#F5FBFC] px-1 py-0.5 text-[9px] font-black uppercase tracking-wider text-[#0B6FD0] ring-1 ring-[#C6E6E1] transition-colors duration-200 group-hover:bg-[#062867] group-hover:text-white group-hover:ring-[#062867] sm:rounded-md sm:px-1.5 sm:text-[10px] sm:tracking-widest">
+                <span className="rounded bg-soft-aqua px-1 py-0.5 text-[9px] font-black uppercase tracking-wider text-brand-teal ring-1 ring-border-subtle transition-colors duration-200 group-hover:bg-brand-teal group-hover:text-white group-hover:ring-brand-teal sm:rounded-md sm:px-1.5 sm:text-[10px] sm:tracking-widest">
                   BD
                 </span>
               </span>
-              <span className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.2em] text-[#0B6FD0]/75 sm:mt-1 sm:block">
+              <span className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal sm:mt-1 sm:block">
                 Freshness Delivered
               </span>
             </span>
@@ -209,7 +209,7 @@ export default function Navbar() {
           <nav
             ref={navRef}
             aria-label="Main navigation"
-            className="relative hidden shrink-0 items-center gap-1 rounded-full border border-[#C6E6E1]/80 bg-[#F5FBFC]/90 p-1.5 shadow-[inset_0_1px_2px_rgba(6,40,103,0.03)] lg:flex"
+            className="relative hidden shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-page-bg p-1.5 shadow-[inset_0_1px_2px_var(--shadow-brand)] lg:flex"
           >
             <span
               aria-hidden="true"
@@ -218,7 +218,7 @@ export default function Navbar() {
                 width: `${pillStyle.width}px`,
                 opacity: pillStyle.opacity,
               }}
-              className="pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-gradient-to-r from-[#0B6FD0] to-[#1A86EB] shadow-[0_4px_12px_rgba(11,111,208,0.28)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-brand-teal shadow-[0_4px_12px_var(--shadow-teal)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
 
             {navLinks.map((link, index) => {
@@ -234,7 +234,7 @@ export default function Navbar() {
                   className={`relative z-10 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold tracking-wide transition-colors duration-300 xl:px-5 ${
                     active
                       ? 'text-white'
-                      : 'text-[#062867]/80 hover:text-[#0B6FD0]'
+                      : 'text-text-heading hover:text-brand-teal'
                   }`}
                 >
                   {link.label}
@@ -246,11 +246,11 @@ export default function Navbar() {
           {/* Tablet & Desktop Search */}
           <form
             action="/shop"
-            className="group hidden min-w-0 max-w-[260px] flex-1 items-center rounded-full border border-[#C6E6E1] bg-[#F5FBFC]/70 py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-[#1A86EB] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(26,134,235,0.1)] md:flex xl:max-w-[300px]"
+            className="group hidden min-w-0 max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[300px]"
           >
             <Search
               size={16}
-              className="shrink-0 text-[#42BCCB] transition-colors duration-300 group-focus-within:text-[#1A86EB]"
+              className="shrink-0 text-brand-teal transition-colors duration-300 group-focus-within:text-brand-teal-hover"
             />
             <input
               name="q"
@@ -258,12 +258,12 @@ export default function Navbar() {
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search products"
               placeholder="Search groceries..."
-              className="w-full min-w-0 bg-transparent pl-2 text-xs font-medium text-[#062867] outline-none placeholder:text-[#8CA5B8] lg:text-sm"
+              className="w-full min-w-0 bg-transparent pl-2 text-xs font-medium text-text-body outline-none placeholder:text-text-secondary lg:text-sm"
             />
             <button
               type="submit"
               aria-label="Submit search"
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-[#0B6FD0] text-white shadow-xs transition-all duration-300 hover:bg-[#062867] lg:h-8 lg:w-8"
+              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-teal text-white shadow-xs transition-all duration-300 hover:bg-brand-teal-hover lg:h-8 lg:w-8"
             >
               <ArrowRight size={14} />
             </button>
@@ -274,7 +274,7 @@ export default function Navbar() {
             <Link
               href="/login"
               aria-label="My account"
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-[#C6E6E1] bg-white text-[#062867] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#1A86EB] hover:bg-[#F5FBFC] hover:text-[#0B6FD0] hover:shadow-sm sm:flex sm:h-10 sm:w-10"
+              className="hidden h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal hover:shadow-sm sm:flex sm:h-10 sm:w-10"
             >
               <UserRound size={18} strokeWidth={2.1} />
             </Link>
@@ -282,7 +282,7 @@ export default function Navbar() {
             <Link
               href="/wishlist"
               aria-label="Wishlist"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#C6E6E1] bg-white text-[#062867] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#42BCCB] hover:bg-[#F5FBFC] hover:text-[#0B6FD0] hover:shadow-sm sm:h-10 sm:w-10"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal hover:shadow-sm sm:h-10 sm:w-10"
             >
               <Heart size={18} strokeWidth={2.1} />
             </Link>
@@ -290,13 +290,13 @@ export default function Navbar() {
             <Link
               href="/cart"
               aria-label="Shopping cart"
-              className="group relative flex h-9 items-center gap-1.5 rounded-full bg-gradient-to-r from-[#0B6FD0] to-[#1A86EB] px-2.5 text-white shadow-[0_4px_14px_rgba(11,111,208,0.28)] transition-all duration-300 hover:-translate-y-0.5 hover:from-[#062867] hover:to-[#0B6FD0] hover:shadow-[0_6px_18px_rgba(6,40,103,0.3)] sm:h-10 sm:gap-2 sm:px-4"
+              className="group relative flex h-9 items-center gap-1.5 rounded-full bg-brand-teal px-2.5 text-white shadow-[0_4px_14px_var(--shadow-teal)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal-hover hover:shadow-[0_6px_18px_var(--shadow-teal-lg)] sm:h-10 sm:gap-2 sm:px-4"
             >
               <ShoppingBag size={17} strokeWidth={2.2} />
               <span className="hidden text-sm font-bold tracking-wide sm:inline">
                 Cart
               </span>
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-black text-[#0B6FD0] shadow-2xs sm:px-1.5">
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card-surface px-1 text-[11px] font-black text-brand-teal shadow-2xs sm:px-1.5">
                 0
               </span>
             </Link>
@@ -308,7 +308,7 @@ export default function Navbar() {
               aria-expanded={sidebarOpen}
               aria-controls="mobile-nav-sidebar"
               onClick={() => setSidebarOpen(true)}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#C6E6E1] bg-white text-[#062867] transition-all duration-300 hover:border-[#0B6FD0] hover:bg-[#F5FBFC] hover:text-[#0B6FD0] sm:h-10 sm:w-10 lg:hidden"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-all duration-300 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal sm:h-10 sm:w-10 lg:hidden"
             >
               <Menu size={19} />
             </button>
@@ -319,21 +319,21 @@ export default function Navbar() {
         <div className="px-3.5 pb-2.5 sm:px-6 sm:pb-3 md:hidden">
           <form
             action="/shop"
-            className="mx-auto flex max-w-7xl items-center rounded-full border border-[#C6E6E1] bg-[#F5FBFC] py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-[#1A86EB] focus-within:bg-white focus-within:shadow-[0_0_0_3px_rgba(26,134,235,0.08)]"
+            className="mx-auto flex max-w-7xl items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_3px_rgba(15,118,110,0.1)]"
           >
-            <Search size={16} className="shrink-0 text-[#42BCCB]" />
+            <Search size={16} className="shrink-0 text-brand-teal" />
             <input
               name="q"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search products"
               placeholder="Search fresh groceries..."
-              className="w-full min-w-0 bg-transparent pl-2 text-xs text-[#062867] outline-none placeholder:text-[#8CA5B8] sm:text-sm"
+              className="w-full min-w-0 bg-transparent pl-2 text-xs text-text-body outline-none placeholder:text-text-secondary sm:text-sm"
             />
             <button
               type="submit"
               aria-label="Search"
-              className="shrink-0 cursor-pointer rounded-full bg-[#0B6FD0] px-3 py-1.5 text-xs font-bold text-white transition-all duration-300 hover:bg-[#062867]"
+              className="shrink-0 cursor-pointer rounded-full bg-brand-teal px-3 py-1.5 text-xs font-bold text-white transition-all duration-300 hover:bg-brand-teal-hover"
             >
               Search
             </button>
@@ -347,7 +347,7 @@ export default function Navbar() {
           <AnimatePresence>
             {sidebarOpen && (
               <div className="fixed inset-0 z-[100] lg:hidden">
-                {/* Dimmed Ocean Backdrop */}
+                {/* Dimmed Backdrop */}
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -355,7 +355,7 @@ export default function Navbar() {
                   transition={{ duration: 0.22 }}
                   onClick={() => setSidebarOpen(false)}
                   aria-hidden="true"
-                  className="fixed inset-0 bg-[#062867]/45 backdrop-blur-xs"
+                  className="fixed inset-0 bg-text-heading/45 backdrop-blur-xs"
                 />
 
                 {/* Right-Aligned Sidebar Panel */}
@@ -373,10 +373,10 @@ export default function Navbar() {
                     damping: 34,
                     mass: 0.85,
                   }}
-                  className="fixed inset-y-0 right-0 flex w-[84%] max-w-[340px] flex-col border-l border-[#C6E6E1] bg-white shadow-[-16px_0_44px_rgba(6,40,103,0.18)]"
+                  className="fixed inset-y-0 right-0 flex w-[84%] max-w-[340px] flex-col border-l border-border-subtle bg-card-surface shadow-[-16px_0_44px_var(--shadow-brand-lg)]"
                 >
                   {/* Sidebar Header */}
-                  <div className="flex items-center justify-between border-b border-[#C6E6E1]/80 bg-[#F5FBFC] px-5 py-4">
+                  <div className="flex items-center justify-between border-b border-border-subtle bg-page-bg px-5 py-4">
                     <Link
                       href="/"
                       onClick={() => setSidebarOpen(false)}
@@ -385,14 +385,14 @@ export default function Navbar() {
                       <FreshMartLogoMark />
                       <span className="flex flex-col">
                         <span className="flex items-center gap-1.5 leading-none">
-                          <span className="text-lg font-black tracking-tight text-[#062867]">
+                          <span className="text-lg font-black tracking-tight text-text-heading">
                             FreshMart
                           </span>
-                          <span className="rounded bg-white px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-[#0B6FD0] ring-1 ring-[#C6E6E1]">
+                          <span className="rounded bg-soft-aqua px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-brand-teal ring-1 ring-border-subtle">
                             BD
                           </span>
                         </span>
-                        <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.2em] text-[#0B6FD0]/75">
+                        <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal">
                           Freshness Delivered
                         </span>
                       </span>
@@ -402,7 +402,7 @@ export default function Navbar() {
                       type="button"
                       aria-label="Close navigation sidebar"
                       onClick={() => setSidebarOpen(false)}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#C6E6E1] bg-white text-[#062867] transition-colors hover:border-[#0B6FD0] hover:bg-[#062867] hover:text-white"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-colors hover:border-brand-teal hover:bg-brand-teal hover:text-white"
                     >
                       <X size={18} />
                     </button>
@@ -411,7 +411,7 @@ export default function Navbar() {
                   {/* Scrollable Sidebar Body */}
                   <div className="flex-1 overflow-y-auto px-5 py-5">
                     <div>
-                      <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#0B6FD0]">
+                      <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-teal">
                         Menu
                       </p>
 
@@ -430,16 +430,16 @@ export default function Navbar() {
                               onClick={() => setSidebarOpen(false)}
                               className={`flex items-center justify-between rounded-2xl px-3.5 py-3 text-sm font-bold transition-all duration-200 ${
                                 active
-                                  ? 'bg-[#062867] text-white shadow-[0_8px_18px_rgba(6,40,103,0.18)]'
-                                  : 'text-[#062867] hover:bg-[#F5FBFC] hover:text-[#0B6FD0]'
+                                  ? 'bg-brand-teal text-white shadow-[0_8px_18px_var(--shadow-teal)]'
+                                  : 'text-text-heading hover:bg-soft-aqua/50 hover:text-brand-teal'
                               }`}
                             >
                               <span className="flex items-center gap-3">
                                 <span
                                   className={`flex h-8 w-8 items-center justify-center rounded-xl ${
                                     active
-                                      ? 'bg-white/15 text-[#BBEDEC]'
-                                      : 'bg-[#F5FBFC] text-[#0B6FD0] ring-1 ring-[#C6E6E1]/80'
+                                      ? 'bg-white/15 text-soft-aqua'
+                                      : 'bg-soft-aqua/60 text-brand-teal ring-1 ring-border-subtle'
                                   }`}
                                 >
                                   <Icon size={16} strokeWidth={2.2} />
@@ -451,8 +451,8 @@ export default function Navbar() {
                                 size={15}
                                 className={
                                   active
-                                    ? 'text-[#BBEDEC]'
-                                    : 'text-[#062867]/40'
+                                    ? 'text-soft-aqua'
+                                    : 'text-text-secondary'
                                 }
                               />
                             </Link>
@@ -461,8 +461,8 @@ export default function Navbar() {
                       </nav>
                     </div>
 
-                    <div className="mt-6 border-t border-[#C6E6E1]/80 pt-5">
-                      <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#0B6FD0]">
+                    <div className="mt-6 border-t border-border-subtle pt-5">
+                      <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-teal">
                         Account & Orders
                       </p>
 
@@ -470,27 +470,27 @@ export default function Navbar() {
                         <Link
                           href="/account"
                           onClick={() => setSidebarOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#062867] transition-colors hover:bg-[#F5FBFC] hover:text-[#0B6FD0]"
+                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
                         >
-                          <UserRound size={17} className="text-[#0B6FD0]" />
+                          <UserRound size={17} className="text-brand-teal" />
                           <span>My Account</span>
                         </Link>
 
                         <Link
                           href="/wishlist"
                           onClick={() => setSidebarOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#062867] transition-colors hover:bg-[#F5FBFC] hover:text-[#0B6FD0]"
+                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
                         >
-                          <Heart size={17} className="text-[#0B6FD0]" />
+                          <Heart size={17} className="text-brand-teal" />
                           <span>Saved Wishlist</span>
                         </Link>
 
                         <Link
                           href="/orders"
                           onClick={() => setSidebarOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-[#062867] transition-colors hover:bg-[#F5FBFC] hover:text-[#0B6FD0]"
+                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
                         >
-                          <PackageSearch size={17} className="text-[#0B6FD0]" />
+                          <PackageSearch size={17} className="text-brand-teal" />
                           <span>Track an Order</span>
                         </Link>
                       </div>

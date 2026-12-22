@@ -15,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#fbfcf8] text-[#17251d] antialiased">
+      <body className="min-h-screen bg-page-bg text-text-body antialiased">
         <Navbar />
         {children}
         <Footer />
