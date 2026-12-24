@@ -1,6 +1,7 @@
 import {
-    Injectable,
-    UnauthorizedException,
+  Injectable,
+  UnauthorizedException,
+  ConflictException,
 } from "@nestjs/common";
 
 import { JwtService } from "@nestjs/jwt";
@@ -12,297 +13,288 @@ import { User } from "../user/entities/user.entity";
 import { AuthDto } from "./dto/auth.dto";
 
 import { appConfig } from "../../config";
+import { firebaseAdminAuth } from "../../config/firebase-admin";
 
 @Injectable()
 export class AuthService {
+  constructor(
+    private userService: UserService,
+    private jwt: JwtService,
+  ) {}
 
-    constructor(
-        private userService: UserService,
+  // LEGACY EMAIL/PASSWORD LOGIN
+  // Keep temporarily during Firebase migration.
+  async signIn(dto: AuthDto) {
+    const user = await this.checkUserByEmail(dto.email);
 
-        private jwt: JwtService,
-    ) {}
+    await this.validateUser(user, dto.password);
 
-    async signIn(dto: AuthDto) {
+    this.checkAccountStatus(user);
 
-        const user = await this.checkUserByEmail(
-            dto.email
+    const tokens = await this.signTokens(user);
+
+    await this.userService.setCurrentRefreshToken(
+      user.id,
+      tokens.refresh_token,
+    );
+
+    return {
+      message: "Login successful",
+      user: this.getPublicUser(user),
+      ...tokens,
+    };
+  }
+
+  // FIREBASE GOOGLE LOGIN
+  async signInWithGoogle(idToken: string) {
+    const decodedToken = await this.verifyFirebaseToken(idToken);
+
+    if (decodedToken.email_verified !== true) {
+      throw new UnauthorizedException("A verified Google email is required");
+    }
+
+    return this.syncFirebaseUser(decodedToken);
+  }
+
+  // FIREBASE EMAIL/PASSWORD LOGIN
+  async signInWithFirebase(
+    idToken: string,
+    profile?: {
+      name?: string;
+      phone?: string | null;
+    },
+  ) {
+    const decodedToken = await this.verifyFirebaseToken(idToken);
+
+    return this.syncFirebaseUser(decodedToken, profile);
+  }
+
+  // VERIFY FIREBASE ID TOKEN
+  private async verifyFirebaseToken(idToken: string) {
+    try {
+      return await firebaseAdminAuth.verifyIdToken(idToken);
+    } catch {
+      throw new UnauthorizedException("Invalid or expired Firebase ID token");
+    }
+  }
+
+  // FIND OR CREATE POSTGRESQL USER FROM FIREBASE
+  private async syncFirebaseUser(
+    decodedToken: {
+      uid: string;
+      email?: string;
+      email_verified?: boolean;
+      name?: string;
+      phone_number?: string;
+    },
+    profile?: {
+      name?: string;
+      phone?: string | null;
+    },
+  ) {
+    if (!decodedToken.uid || !decodedToken.email) {
+      throw new UnauthorizedException(
+        "Firebase user information is incomplete",
+      );
+    }
+
+    const email = decodedToken.email.trim().toLowerCase();
+
+    // Check whether this Firebase UID is already linked.
+    let user = await this.userService.findOneByFirebaseUid(decodedToken.uid);
+
+    if (!user) {
+      // Check whether an existing PostgreSQL account uses this email.
+      const existingUser = await this.userService.findOneByEmailForAuth(email);
+
+      if (existingUser) {
+        // Existing accounts can only be linked after email verification.
+        if (decodedToken.email_verified !== true) {
+          throw new UnauthorizedException(
+            "Verify your Firebase email before linking your existing account",
+          );
+        }
+
+        // Link the existing account without changing its ID or role.
+        user = await this.userService.linkFirebaseAccount(existingUser.id, {
+          firebase_uid: decodedToken.uid,
+          name: profile?.name?.trim() || decodedToken.name || existingUser.name,
+          phone:
+            profile?.phone ?? decodedToken.phone_number ?? existingUser.phone,
+        });
+      } else {
+        // Create a new PostgreSQL account.
+        user = await this.userService.findOrCreateFirebaseUser({
+          firebase_uid: decodedToken.uid,
+          name:
+            profile?.name?.trim() || decodedToken.name || email.split("@")[0],
+          email,
+          phone: profile?.phone ?? decodedToken.phone_number ?? null,
+        });
+      }
+    }
+
+    this.checkAccountStatus(user);
+
+    return {
+      message: "Firebase authentication successful",
+      user: this.getPublicUser(user),
+    };
+  }
+
+  // CHECK ACCOUNT STATUS
+  private checkAccountStatus(user: User) {
+    if (user.account_status === "banned") {
+      throw new UnauthorizedException("Your account has been banned");
+    }
+
+    if (user.account_status !== "active") {
+      throw new UnauthorizedException("Your account is not active");
+    }
+  }
+
+  // PUBLIC USER RESPONSE
+  private getPublicUser(user: User) {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      account_status: user.account_status,
+    };
+  }
+
+  // FIND USER BY EMAIL
+  async checkUserByEmail(email: string): Promise<User> {
+    const user = await this.userService.findOneByEmailForAuth(email);
+
+    if (!user) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    return user;
+  }
+
+  // VALIDATE LEGACY EMAIL/PASSWORD
+  async validateUser(user: User, password: string): Promise<boolean> {
+    if (!user.password_hash) {
+      throw new UnauthorizedException(
+        "This account does not use email/password login",
+      );
+    }
+
+    const passwordMatch = await bcrypt.compare(password, user.password_hash);
+
+    if (!passwordMatch) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    return true;
+  }
+
+  // GENERATE LEGACY JWT TOKENS
+  async signTokens(user: User) {
+    const accessPayload = {
+      user_id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    };
+
+    const refreshPayload = {
+      user_id: user.id,
+    };
+
+    const access_token = await this.jwt.signAsync(accessPayload, {
+      secret: appConfig.env.JWT_BEARER_SECRET,
+      expiresIn: "15m",
+    });
+
+    const refresh_token = await this.jwt.signAsync(refreshPayload, {
+      secret: appConfig.env.JWT_REFRESH_SECRET,
+      expiresIn: "7d",
+    });
+
+    return {
+      access_token,
+      refresh_token,
+      expires_in: 900,
+      token_type: "Bearer",
+    };
+  }
+
+  // REFRESH LEGACY JWT TOKENS
+  async refreshToken(refreshToken: string) {
+    if (!refreshToken) {
+      throw new UnauthorizedException("Refresh token is required");
+    }
+
+    try {
+      const payload = await this.jwt.verifyAsync<{
+        user_id: string;
+      }>(refreshToken, {
+        secret: appConfig.env.JWT_REFRESH_SECRET,
+      });
+
+      const user = await this.userService.getUserIfRefreshTokenMatches(
+        payload.user_id,
+        refreshToken,
+      );
+
+      if (!user) {
+        throw new UnauthorizedException(
+          "Invalid, expired, or revoked refresh token",
         );
+      }
 
-        await this.validateUser(
-            user,
-            dto.password
-        );
+      this.checkAccountStatus(user);
 
-        if (user.account_status === "banned") {
+      const tokens = await this.signTokens(user);
 
-            throw new UnauthorizedException(
-                "Your account has been banned"
-            );
+      await this.userService.setCurrentRefreshToken(
+        user.id,
+        tokens.refresh_token,
+      );
 
+      return {
+        message: "Tokens refreshed successfully",
+        user: this.getPublicUser(user),
+        ...tokens,
+      };
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+
+      throw new UnauthorizedException(
+        "Invalid, expired, or revoked refresh token",
+      );
+    }
+  }
+
+  // LEGACY LOGOUT
+  async logout(userId?: string, refreshToken?: string) {
+    if (userId) {
+      await this.userService.removeRefreshToken(userId);
+    } else if (refreshToken) {
+      try {
+        const payload = await this.jwt.verifyAsync<{
+          user_id: string;
+        }>(refreshToken, {
+          secret: appConfig.env.JWT_REFRESH_SECRET,
+        });
+
+        if (payload?.user_id) {
+          await this.userService.removeRefreshToken(payload.user_id);
         }
-
-        if (user.account_status !== "active") {
-
-            throw new UnauthorizedException(
-                "Your account is not active"
-            );
-
-        }
-
-        const tokens = await this.signTokens(user);
-
-        await this.userService.setCurrentRefreshToken(user.id, tokens.refresh_token);
-
-        return {
-
-            message: "Login successful",
-
-            user: {
-
-                id: user.id,
-
-                name: user.name,
-
-                email: user.email,
-
-                phone: user.phone,
-
-                role: user.role,
-
-                account_status: user.account_status,
-
-            },
-
-            ...tokens,
-
-        };
-
+      } catch {
+        // Ignore invalid refresh tokens during logout.
+      }
     }
 
-    async checkUserByEmail(
-        email: string
-    ): Promise<User> {
-
-        const user =
-            await this.userService.findOneByEmailForAuth(email);
-
-        if (!user) {
-
-            throw new UnauthorizedException(
-                "Invalid email or password"
-            );
-
-        }
-
-        return user;
-
-    }
-
-    async validateUser(
-        user: User,
-        password: string
-    ): Promise<boolean> {
-
-        const passwordMatch = await bcrypt.compare(
-            password,
-            user.password_hash
-        );
-
-        if (!passwordMatch) {
-
-            throw new UnauthorizedException(
-                "Invalid email or password"
-            );
-
-        }
-
-        return true;
-
-    }
-
-    async signTokens(user: User) {
-
-        const accessPayload = {
-
-            user_id: user.id,
-
-            name: user.name,
-
-            email: user.email,
-
-            role: user.role,
-
-        };
-
-        const refreshPayload = {
-
-            user_id: user.id,
-
-        };
-
-        const access_token = await this.jwt.signAsync(
-            accessPayload,
-            {
-
-                secret: appConfig.env.JWT_BEARER_SECRET,
-
-                expiresIn: "15m",
-
-            }
-        );
-
-        const refresh_token = await this.jwt.signAsync(
-            refreshPayload,
-            {
-
-                secret: appConfig.env.JWT_REFRESH_SECRET,
-
-                expiresIn: "7d",
-
-            }
-        );
-
-        return {
-
-            access_token,
-
-            refresh_token,
-
-            expires_in: 900,
-
-            token_type: "Bearer",
-
-        };
-
-    }
-
-    async refreshToken(refreshToken: string) {
-
-        if (!refreshToken) {
-
-            throw new UnauthorizedException(
-                "Refresh token is required"
-            );
-
-        }
-
-        try {
-
-            const payload = await this.jwt.verifyAsync<{
-                user_id: string;
-            }>(
-                refreshToken,
-                {
-                    secret: appConfig.env.JWT_REFRESH_SECRET,
-                }
-            );
-
-            const user = await this.userService.getUserIfRefreshTokenMatches(
-                payload.user_id,
-                refreshToken
-            );
-
-            if (!user) {
-
-                throw new UnauthorizedException(
-                    "Invalid, expired, or revoked refresh token"
-                );
-
-            }
-
-            if (user.account_status === "banned") {
-
-                throw new UnauthorizedException(
-                    "Your account has been banned"
-                );
-
-            }
-
-            if (user.account_status !== "active") {
-
-                throw new UnauthorizedException(
-                    "Your account is not active"
-                );
-
-            }
-
-            const tokens = await this.signTokens(user);
-
-            await this.userService.setCurrentRefreshToken(user.id, tokens.refresh_token);
-
-            return {
-
-                message: "Tokens refreshed successfully",
-
-                user: {
-
-                    id: user.id,
-
-                    name: user.name,
-
-                    email: user.email,
-
-                    phone: user.phone,
-
-                    role: user.role,
-
-                    account_status: user.account_status,
-
-                },
-
-                ...tokens,
-
-            };
-
-        } catch (error) {
-
-            if (error instanceof UnauthorizedException) {
-                throw error;
-            }
-
-            throw new UnauthorizedException(
-                "Invalid, expired, or revoked refresh token"
-            );
-
-        }
-
-    }
-
-    async logout(userId?: string, refreshToken?: string) {
-
-        if (userId) {
-
-            await this.userService.removeRefreshToken(userId);
-
-        } else if (refreshToken) {
-
-            try {
-
-                const payload = await this.jwt.verifyAsync<{ user_id: string }>(
-                    refreshToken,
-                    {
-                        secret: appConfig.env.JWT_REFRESH_SECRET,
-                    }
-                );
-
-                if (payload?.user_id) {
-
-                    await this.userService.removeRefreshToken(payload.user_id);
-
-                }
-
-            } catch {
-
-            }
-
-        }
-
-        return {
-
-            message: "Logout successful",
-
-        };
-
-    }
-
+    return {
+      message: "Logout successful",
+    };
+  }
 }

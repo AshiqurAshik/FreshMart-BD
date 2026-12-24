@@ -1,22 +1,52 @@
 import {
-    Injectable,
-    UnauthorizedException,
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  UnauthorizedException,
 } from "@nestjs/common";
 
-import { AuthGuard } from "@nestjs/passport";
+import { firebaseAdminAuth } from "../../../config/firebase-admin";
+import { UserService } from "../../user/user.service";
 
 @Injectable()
-export class JwtAuthGuard extends AuthGuard("jwt") {
-    handleRequest(err: any, user: any, info: any) {
-        console.log("JWT ERROR:", info?.message);
-        console.log("AUTH ERROR:", err?.message);
+export class JwtAuthGuard implements CanActivate {
+  constructor(private readonly userService: UserService) {}
 
-        if (err || !user) {
-            throw err || new UnauthorizedException(
-                info?.message || "Unauthorized"
-            );
-        }
+  async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest();
 
-        return user;
+    const authorization = request.headers.authorization;
+
+    if (!authorization || !authorization.startsWith("Bearer ")) {
+      throw new UnauthorizedException("Authentication token is required");
     }
+
+    const token = authorization.split(" ")[1];
+
+    try {
+      const decodedToken = await firebaseAdminAuth.verifyIdToken(token);
+
+      const user = await this.userService.findOneByFirebaseUid(
+        decodedToken.uid,
+      );
+
+      if (!user) {
+        throw new UnauthorizedException("User account not found");
+      }
+
+      if (user.account_status !== "active") {
+        throw new UnauthorizedException("Your account is not active");
+      }
+
+      request.user = user;
+
+      return true;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+
+      throw new UnauthorizedException("Invalid or expired Firebase token");
+    }
+  }
 }

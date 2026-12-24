@@ -7,23 +7,16 @@ import { User } from "../user/entities/user.entity";
 import { AddressController } from "./address.controller";
 import { AddressService } from "./address.service";
 
+import { UserModule } from "../user/user.module";
+import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+
 @Module({
+  imports: [TypeOrmModule.forFeature([Address, User]), UserModule],
 
-    imports: [
-        TypeOrmModule.forFeature([Address, User])
-    ],
+  controllers: [AddressController],
 
-    controllers: [
-        AddressController
-    ],
+  providers: [AddressService, JwtAuthGuard],
 
-    providers: [
-        AddressService
-    ],
-
-    exports: [
-        AddressService
-    ]
-
+  exports: [AddressService],
 })
 export class AddressModule {}

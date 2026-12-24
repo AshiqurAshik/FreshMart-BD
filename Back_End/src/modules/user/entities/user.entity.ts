@@ -1,3 +1,4 @@
+
 import {
     Entity,
     PrimaryGeneratedColumn,
@@ -6,6 +7,7 @@ import {
     UpdateDateColumn,
     OneToMany,
 } from "typeorm";
+
 import { Address } from "../../addresse/entities/address.entity";
 import { Cart } from "../../carts/entities/carts.entity";
 import { Order } from "../../orders/entities/orders.entity";
@@ -15,25 +17,53 @@ export class User {
     @PrimaryGeneratedColumn("uuid")
     id!: string;
 
-    @Column()
+    @Column({ type: "varchar" })
     name!: string;
 
-    @Column({ unique: true })
+    @Column({ type: "varchar", unique: true })
     email!: string;
 
-    @Column()
-    phone!: string;
+    @Column({
+        type: "varchar",
+        nullable: true,
+    })
+    phone!: string | null;
 
-    @Column({ name: "password_hash", type: "text", select: false })
-    password_hash!: string;
+    @Column({
+        name: "firebase_uid",
+        type: "varchar",
+        unique: true,
+        nullable: true,
+    })
+    firebase_uid!: string | null;
 
-    @Column({ name: "refresh_token_hash", type: "text", nullable: true, select: false })
+    @Column({
+        name: "password_hash",
+        type: "text",
+        nullable: true,
+        select: false,
+    })
+    password_hash!: string | null;
+
+    @Column({
+        name: "refresh_token_hash",
+        type: "text",
+        nullable: true,
+        select: false,
+    })
     refresh_token_hash!: string | null;
 
-    @Column({ default: "customer" })
+    @Column({
+        type: "varchar",
+        default: "customer",
+    })
     role!: string;
 
-    @Column({ name: "account_status", default: "active" })
+    @Column({
+        name: "account_status",
+        type: "varchar",
+        default: "active",
+    })
     account_status!: string;
 
     @OneToMany(() => Address, (address) => address.user)
