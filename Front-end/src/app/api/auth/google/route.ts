@@ -1,87 +1,51 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
-import { authSessionSchema } from "@/lib/auth-schema";
-
 import {
-  ACCESS_COOKIE,
-  REFRESH_COOKIE,
-  clearSessionCookies,
-  cookieOptions,
   getApiBaseUrl,
   readJson,
-  setSessionCookies,
   upstreamMessage,
 } from "@/lib/auth-server";
 
 export async function POST(request: NextRequest) {
   try {
-    const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+    const authorization = request.headers.get("authorization");
 
-    if (!refreshToken) {
-      const response = NextResponse.json(
-        { message: "No refresh token found. Please log in again." },
+    if (!authorization?.startsWith("Bearer ")) {
+      return NextResponse.json(
+        { message: "Firebase ID token is required." },
         { status: 401 },
       );
-
-      clearSessionCookies(response);
-      return response;
     }
 
-    const apiResponse = await fetch(`${getApiBaseUrl()}/auth/refresh`, {
+    const apiResponse = await fetch(`${getApiBaseUrl()}/auth/google`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        Authorization: authorization,
         Accept: "application/json",
       },
-      body: JSON.stringify({
-        refresh_token: refreshToken,
-      }),
       cache: "no-store",
     });
 
     const payload = await readJson(apiResponse);
 
     if (!apiResponse.ok) {
-      const response = NextResponse.json(
-        { message: upstreamMessage(payload, "Session expired. Please log in again.") },
+      return NextResponse.json(
+        {
+          message: upstreamMessage(payload, "Google sign-in failed."),
+        },
         { status: apiResponse.status },
       );
-
-      clearSessionCookies(response);
-      return response;
     }
 
-    const parsedSession = authSessionSchema.safeParse(payload);
-
-    if (!parsedSession.success) {
-      console.error(
-        "Invalid refresh response:",
-        parsedSession.error.flatten(),
-      );
-
-      const response = NextResponse.json(
-        { message: "Invalid refresh response from server." },
-        { status: 502 },
-      );
-
-      clearSessionCookies(response);
-      return response;
-    }
-
-    const response = NextResponse.json({
-      message: parsedSession.data.message,
-      user: parsedSession.data.user,
+    return NextResponse.json(payload, {
+      status: apiResponse.status,
     });
-
-    setSessionCookies(response, parsedSession.data);
-
-    return response;
   } catch (error) {
-    console.error("Refresh API error:", error);
+    console.error("Google login API error:", error);
 
     return NextResponse.json(
-      { message: "Unable to refresh your session." },
+      { message: "Unable to connect to the authentication server." },
       { status: 500 },
     );
   }

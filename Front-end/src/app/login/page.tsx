@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,12 +51,65 @@ export default function LoginPage() {
     }
   };
 
+  // GOOGLE LOGIN WITH FIREBASE + NESTJS + POSTGRESQL
+  const handleGoogleLogin = async () => {
+    setError('');
+    setLoading(true);
+
+    try {
+      // STEP 1: Firebase Google authentication
+      const provider = new GoogleAuthProvider();
+
+      const result = await signInWithPopup(auth, provider);
+
+      // STEP 2: Get Firebase ID token
+      const idToken = await result.user.getIdToken();
+
+      // STEP 3: Send token to NestJS through Next.js API proxy
+      const response = await fetch('/api/auth/google', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+      });
+
+      const data = await response.json();
+
+      // STEP 4: Handle backend response
+      if (!response.ok) {
+        setError(
+          typeof data.message === 'string'
+            ? data.message
+            : 'Google sign-in failed. Please try again.',
+        );
+        return;
+      }
+
+      console.log('Google login successful:', data.user);
+
+      // STEP 5: Redirect after backend success
+      router.replace('/');
+      router.refresh();
+
+    } catch (error) {
+      console.error('Google sign-in error:', error);
+
+      setError(
+        'Google sign-in failed. Please try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <main className="relative isolate h-dvh w-full overflow-hidden bg-page-bg">
       {/* Full viewport background split */}
       <div className="pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-1/2 bg-text-heading lg:block" />
 
       <div className="relative z-10 mx-auto grid h-full max-w-7xl grid-cols-1 px-3.5 sm:px-6 lg:grid-cols-2 lg:px-8">
+
         {/* LEFT SIDE */}
         <section className="relative hidden h-full flex-col justify-between overflow-hidden py-10 pr-10 text-white lg:flex">
           <Link
@@ -102,6 +157,7 @@ export default function LoginPage() {
         {/* RIGHT SIDE */}
         <section className="flex h-full items-center justify-center bg-page-bg py-6 lg:py-0">
           <div className="ml-auto w-full max-w-md">
+
             {/* Mobile Logo */}
             <Link
               href="/"
@@ -130,6 +186,7 @@ export default function LoginPage() {
 
             {/* Login Form */}
             <form onSubmit={handleLogin} className="space-y-5">
+
               {/* Email */}
               <div>
                 <label
@@ -207,10 +264,7 @@ export default function LoginPage() {
 
               {/* Error Message */}
               {error && (
-                <p
-                  role="alert"
-                  className="text-sm text-red-600"
-                >
+                <p role="alert" className="text-sm text-red-600">
                   {error}
                 </p>
               )}
@@ -237,7 +291,9 @@ export default function LoginPage() {
             {/* Google Login */}
             <button
               type="button"
-              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-card-surface text-sm font-semibold text-text-heading transition hover:border-brand-teal hover:bg-soft-aqua/40 active:scale-[0.99]"
+              onClick={handleGoogleLogin}
+              disabled={loading}
+              className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-border-subtle bg-card-surface text-sm font-semibold text-text-heading transition hover:border-brand-teal hover:bg-soft-aqua/40 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -262,7 +318,8 @@ export default function LoginPage() {
                   d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.92 2.3-8.18 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
                 />
               </svg>
-              Continue with Google
+
+              {loading ? 'Please wait...' : 'Continue with Google'}
             </button>
 
             {/* Register */}
@@ -284,6 +341,7 @@ export default function LoginPage() {
               </span>
               <div className="h-px flex-1 bg-border-subtle" />
             </div>
+
           </div>
         </section>
       </div>

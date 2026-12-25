@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Eye, EyeOff, ArrowLeft, ArrowRight, Check } from 'lucide-react';
 
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+
+import { auth } from '@/lib/firebase';
+
 export default function RegisterPage() {
   const router = useRouter();
 
@@ -51,26 +55,67 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/users', {
+      // 1. Create Firebase account
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        formData.email,
+        formData.password,
+      );
+
+      const firebaseUser = userCredential.user;
+
+      // 2. Set user's display name
+      await updateProfile(firebaseUser, {
+        displayName: formData.firstName,
+      });
+
+      // 3. Get Firebase ID token
+      const idToken = await firebaseUser.getIdToken();
+
+      // 4. Synchronize user with NestJS and PostgreSQL
+      const response = await fetch('/api/auth/firebase', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          name: formData.firstName,
+          phone: formData.phone,
+        }),
       });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || 'Registration failed.');
+        throw new Error(result.message || 'Unable to complete registration.');
       }
 
-      router.push('/login?registered=true');
-    } catch (err) {
+      // 5. Registration successful
+      router.push('/');
+      router.refresh();
+    } catch (err: unknown) {
+      console.error('Registration error:', err);
+
+      const errorCode =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String(err.code)
+          : '';
+
+      const errorMessage = err instanceof Error ? err.message : '';
+
+      const firebaseErrors: Record<string, string> = {
+        'auth/email-already-in-use': 'This email is already registered.',
+        'auth/invalid-email': 'Please enter a valid email address.',
+        'auth/weak-password': 'Please choose a stronger password.',
+        'auth/network-request-failed':
+          'Network error. Please check your connection.',
+      };
+
       setError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to register. Please try again.',
+        firebaseErrors[errorCode] ||
+          errorMessage ||
+          'Unable to register. Please try again.',
       );
     } finally {
       setLoading(false);

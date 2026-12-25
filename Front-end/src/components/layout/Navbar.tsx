@@ -18,7 +18,12 @@ import {
   LayoutGrid,
   Headset,
   PackageSearch,
+  LogOut,
+  ChevronDown,
 } from 'lucide-react';
+
+import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 const navLinks = [
   { label: 'Home', href: '/', icon: Home },
@@ -76,14 +81,23 @@ function FreshMartLogoMark() {
 
 export default function Navbar() {
   const pathname = usePathname();
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [isFading, setIsFading] = useState(false);
 
+  // Firebase authentication state
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [logoutLoading, setLogoutLoading] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
   const navRef = useRef<HTMLElement>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const linkRefs = useRef<(HTMLAnchorElement | null)[]>([]);
+
   const [pillStyle, setPillStyle] = useState<{
     left: number;
     width: number;
@@ -113,6 +127,60 @@ export default function Navbar() {
     }
   }, [isActive]);
 
+  // Listen for Firebase authentication changes
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Close account dropdown when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAccountMenuOpen(false);
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  // Firebase logout
+  const handleLogout = async () => {
+    if (logoutLoading) return;
+
+    try {
+      setLogoutLoading(true);
+      await signOut(auth);
+      setCurrentUser(null);
+      setSidebarOpen(false);
+      setAccountMenuOpen(false);
+      window.location.href = '/';
+    } catch (error) {
+      console.error('Logout failed:', error);
+    } finally {
+      setLogoutLoading(false);
+    }
+  };
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -120,6 +188,7 @@ export default function Navbar() {
   useEffect(() => {
     const frame = requestAnimationFrame(updatePill);
     window.addEventListener('resize', updatePill);
+
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', updatePill);
@@ -128,6 +197,7 @@ export default function Navbar() {
 
   useEffect(() => {
     setSidebarOpen(false);
+    setAccountMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -139,6 +209,7 @@ export default function Navbar() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setSidebarOpen(false);
     };
+
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
@@ -150,6 +221,7 @@ export default function Navbar() {
   useEffect(() => {
     const interval = setInterval(() => {
       setIsFading(true);
+
       setTimeout(() => {
         setAnnouncementIdx((prev) => (prev + 1) % announcements.length);
         setIsFading(false);
@@ -162,7 +234,7 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-border-subtle bg-card-surface/95 shadow-[0_8px_30px_var(--shadow-brand)] backdrop-blur-md">
-        {/* Rotating Announcement Bar */}
+        {/* Announcement Bar */}
         <div className="relative overflow-hidden bg-gradient-to-r from-text-heading via-brand-teal-hover to-brand-teal px-3 py-2 text-white sm:px-4">
           <div
             className={`mx-auto flex max-w-7xl items-center justify-center gap-1.5 text-center text-[11px] font-medium leading-snug tracking-wide transition-all duration-300 sm:gap-2 sm:text-[13px] ${
@@ -180,9 +252,9 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Main Navbar Row */}
+        {/* Main Navbar */}
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-4 sm:px-6 sm:py-3.5 lg:gap-6 lg:px-8">
-          {/* Brand Logo: FreshMart BD */}
+          {/* Logo */}
           <Link
             href="/"
             aria-label="FreshMart BD Home"
@@ -199,13 +271,14 @@ export default function Navbar() {
                   BD
                 </span>
               </span>
+
               <span className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal sm:mt-1 sm:block">
                 Freshness Delivered
               </span>
             </span>
           </Link>
 
-          {/* Desktop Navigation with Smooth Sliding Pill */}
+          {/* Desktop Navigation */}
           <nav
             ref={navRef}
             aria-label="Main navigation"
@@ -243,7 +316,7 @@ export default function Navbar() {
             })}
           </nav>
 
-          {/* Tablet & Desktop Search */}
+          {/* Desktop Search */}
           <form
             action="/shop"
             className="group hidden min-w-0 max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[300px]"
@@ -252,6 +325,7 @@ export default function Navbar() {
               size={16}
               className="shrink-0 text-brand-teal transition-colors duration-300 group-focus-within:text-brand-teal-hover"
             />
+
             <input
               name="q"
               value={searchQuery}
@@ -260,6 +334,7 @@ export default function Navbar() {
               placeholder="Search groceries..."
               className="w-full min-w-0 bg-transparent pl-2 text-xs font-medium text-text-body outline-none placeholder:text-text-secondary lg:text-sm"
             />
+
             <button
               type="submit"
               aria-label="Submit search"
@@ -271,14 +346,7 @@ export default function Navbar() {
 
           {/* Action Buttons */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <Link
-              href="/login"
-              aria-label="My account"
-              className="hidden h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal hover:shadow-sm sm:flex sm:h-10 sm:w-10"
-            >
-              <UserRound size={18} strokeWidth={2.1} />
-            </Link>
-
+            {/* Wishlist */}
             <Link
               href="/wishlist"
               aria-label="Wishlist"
@@ -287,6 +355,7 @@ export default function Navbar() {
               <Heart size={18} strokeWidth={2.1} />
             </Link>
 
+            {/* Cart */}
             <Link
               href="/cart"
               aria-label="Shopping cart"
@@ -301,7 +370,93 @@ export default function Navbar() {
               </span>
             </Link>
 
-            {/* Sidebar Drawer Trigger (< lg) */}
+            {/* Account: Login button or profile dropdown */}
+            {!authLoading && (
+              <div ref={accountMenuRef} className="relative hidden lg:block">
+                {currentUser ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setAccountMenuOpen((open) => !open)}
+                      aria-label="Open account menu"
+                      aria-haspopup="menu"
+                      aria-expanded={accountMenuOpen}
+                      className={`flex h-10 cursor-pointer items-center gap-2 rounded-full border px-3 text-text-heading transition-all duration-200 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal ${
+                        accountMenuOpen
+                          ? 'border-brand-teal bg-soft-aqua/50 text-brand-teal'
+                          : 'border-border-subtle bg-card-surface'
+                      }`}
+                    >
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-soft-aqua text-brand-teal">
+                        <UserRound size={16} strokeWidth={2.2} />
+                      </span>
+                      <span className="max-w-[105px] truncate text-sm font-bold">
+                        {currentUser.displayName?.split(' ')[0] || 'Account'}
+                      </span>
+                      <ChevronDown
+                        size={15}
+                        className={`transition-transform duration-200 ${
+                          accountMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <AnimatePresence>
+                      {accountMenuOpen && (
+                        <motion.div
+                          role="menu"
+                          initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                          transition={{ duration: 0.16 }}
+                          className="absolute right-0 top-[calc(100%+12px)] z-[70] w-56 origin-top-right rounded-2xl border border-border-subtle bg-card-surface p-2 shadow-[0_16px_40px_var(--shadow-brand-lg)]"
+                        >
+                          <div className="border-b border-border-subtle px-3 py-2.5">
+                            <p className="text-sm font-bold text-text-heading">
+                              {currentUser.displayName || 'My Account'}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs text-text-secondary">
+                              {currentUser.email}
+                            </p>
+                          </div>
+
+                          <Link
+                            href="/account"
+                            role="menuitem"
+                            onClick={() => setAccountMenuOpen(false)}
+                            className="mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
+                          >
+                            <UserRound size={17} className="text-brand-teal" />
+                            My Profile
+                          </Link>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={handleLogout}
+                            disabled={logoutLoading}
+                            className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <LogOut size={17} />
+                            {logoutLoading ? 'Logging out...' : 'Logout'}
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="flex h-10 items-center gap-2 rounded-full border border-border-subtle bg-card-surface px-4 text-sm font-bold text-text-heading transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal"
+                  >
+                    <UserRound size={17} />
+                    Login
+                  </Link>
+                )}
+              </div>
+            )}
+
+            {/* Mobile Menu Trigger */}
             <button
               type="button"
               aria-label="Open navigation sidebar"
@@ -315,13 +470,14 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Search Bar (< md) */}
+        {/* Mobile Search */}
         <div className="px-3.5 pb-2.5 sm:px-6 sm:pb-3 md:hidden">
           <form
             action="/shop"
             className="mx-auto flex max-w-7xl items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_3px_rgba(15,118,110,0.1)]"
           >
             <Search size={16} className="shrink-0 text-brand-teal" />
+
             <input
               name="q"
               value={searchQuery}
@@ -330,6 +486,7 @@ export default function Navbar() {
               placeholder="Search fresh groceries..."
               className="w-full min-w-0 bg-transparent pl-2 text-xs text-text-body outline-none placeholder:text-text-secondary sm:text-sm"
             />
+
             <button
               type="submit"
               aria-label="Search"
@@ -341,13 +498,13 @@ export default function Navbar() {
         </div>
       </header>
 
-      {/* Slide-Over Navigation Sidebar (< lg) */}
+      {/* Mobile Sidebar */}
       {mounted &&
         createPortal(
           <AnimatePresence>
             {sidebarOpen && (
               <div className="fixed inset-0 z-[100] lg:hidden">
-                {/* Dimmed Backdrop */}
+                {/* Backdrop */}
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -358,7 +515,7 @@ export default function Navbar() {
                   className="fixed inset-0 bg-text-heading/45 backdrop-blur-xs"
                 />
 
-                {/* Right-Aligned Sidebar Panel */}
+                {/* Sidebar Panel */}
                 <motion.aside
                   id="mobile-nav-sidebar"
                   role="dialog"
@@ -383,6 +540,7 @@ export default function Navbar() {
                       className="group flex items-center gap-2.5"
                     >
                       <FreshMartLogoMark />
+
                       <span className="flex flex-col">
                         <span className="flex items-center gap-1.5 leading-none">
                           <span className="text-lg font-black tracking-tight text-text-heading">
@@ -392,6 +550,7 @@ export default function Navbar() {
                             BD
                           </span>
                         </span>
+
                         <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal">
                           Freshness Delivered
                         </span>
@@ -408,8 +567,9 @@ export default function Navbar() {
                     </button>
                   </div>
 
-                  {/* Scrollable Sidebar Body */}
+                  {/* Sidebar Body */}
                   <div className="flex-1 overflow-y-auto px-5 py-5">
+                    {/* Main Navigation */}
                     <div>
                       <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-teal">
                         Menu
@@ -461,20 +621,23 @@ export default function Navbar() {
                       </nav>
                     </div>
 
+                    {/* Account & Orders */}
                     <div className="mt-6 border-t border-border-subtle pt-5">
                       <p className="px-1 text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-teal">
                         Account & Orders
                       </p>
 
                       <div className="mt-2.5 flex flex-col gap-1.5">
-                        <Link
-                          href="/account"
-                          onClick={() => setSidebarOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
-                        >
-                          <UserRound size={17} className="text-brand-teal" />
-                          <span>My Account</span>
-                        </Link>
+                        {!authLoading && (
+                          <Link
+                            href={currentUser ? '/account' : '/login'}
+                            onClick={() => setSidebarOpen(false)}
+                            className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
+                          >
+                            <UserRound size={17} className="text-brand-teal" />
+                            <span>{currentUser ? 'My Profile' : 'Login'}</span>
+                          </Link>
+                        )}
 
                         <Link
                           href="/wishlist"
@@ -490,9 +653,27 @@ export default function Navbar() {
                           onClick={() => setSidebarOpen(false)}
                           className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
                         >
-                          <PackageSearch size={17} className="text-brand-teal" />
+                          <PackageSearch
+                            size={17}
+                            className="text-brand-teal"
+                          />
                           <span>Track an Order</span>
                         </Link>
+
+                        {/* Mobile Logout */}
+                        {!authLoading && currentUser && (
+                          <button
+                            type="button"
+                            onClick={handleLogout}
+                            disabled={logoutLoading}
+                            className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                          >
+                            <LogOut size={17} />
+                            <span>
+                              {logoutLoading ? 'Logging out...' : 'Logout'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
