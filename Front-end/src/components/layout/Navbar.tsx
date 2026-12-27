@@ -25,6 +25,8 @@ import {
 import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
+import { getCartCount, subscribeToCartUpdates } from '@/lib/cart';
+
 const navLinks = [
   { label: 'Home', href: '/', icon: Home },
   { label: 'Products', href: '/products', icon: ShoppingBag },
@@ -88,6 +90,9 @@ export default function Navbar() {
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [isFading, setIsFading] = useState(false);
 
+  // Cart quantity
+  const [cartCount, setCartCount] = useState(0);
+
   // Firebase authentication state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -137,6 +142,47 @@ export default function Navbar() {
     return () => unsubscribe();
   }, []);
 
+  // Load cart count for both logged-in (PostgreSQL) and guest (localStorage) carts
+  const refreshCartCount = useCallback(async () => {
+    try {
+      const response = await fetch('/api/carts', {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include',
+      });
+
+      if (response.ok) {
+        const data = await response.json().catch(() => null);
+        const items = Array.isArray(data?.cart_items) ? data.cart_items : [];
+        const total = items.reduce(
+          (sum: number, item: { quantity?: number }) =>
+            sum + Number(item.quantity || 0),
+          0,
+        );
+        setCartCount(total);
+        return;
+      }
+
+      // Guest visitor: fall back to localStorage count
+      if (response.status === 401) {
+        setCartCount(getCartCount());
+      }
+    } catch {
+      setCartCount(getCartCount());
+    }
+  }, []);
+
+  // Listen for cart updates and auth state changes
+  useEffect(() => {
+    refreshCartCount();
+
+    const unsubscribe = subscribeToCartUpdates(() => {
+      refreshCartCount();
+    });
+
+    return unsubscribe;
+  }, [refreshCartCount, currentUser]);
+
   // Close account dropdown when clicking outside or pressing Escape
   useEffect(() => {
     if (!accountMenuOpen) return;
@@ -163,16 +209,21 @@ export default function Navbar() {
     };
   }, [accountMenuOpen]);
 
-  // Firebase logout
+  // Logout from both NestJS session cookies and Firebase
   const handleLogout = async () => {
     if (logoutLoading) return;
 
     try {
       setLogoutLoading(true);
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      }).catch(() => null);
       await signOut(auth);
       setCurrentUser(null);
       setSidebarOpen(false);
       setAccountMenuOpen(false);
+      window.dispatchEvent(new Event('freshmart-cart-updated'));
       window.location.href = '/';
     } catch (error) {
       console.error('Logout failed:', error);
@@ -358,15 +409,20 @@ export default function Navbar() {
             {/* Cart */}
             <Link
               href="/cart"
-              aria-label="Shopping cart"
+              aria-label={`Shopping cart, ${cartCount} items`}
               className="group relative flex h-9 items-center gap-1.5 rounded-full bg-brand-teal px-2.5 text-white shadow-[0_4px_14px_var(--shadow-teal)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal-hover hover:shadow-[0_6px_18px_var(--shadow-teal-lg)] sm:h-10 sm:gap-2 sm:px-4"
             >
               <ShoppingBag size={17} strokeWidth={2.2} />
+
               <span className="hidden text-sm font-bold tracking-wide sm:inline">
                 Cart
               </span>
-              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card-surface px-1 text-[11px] font-black text-brand-teal shadow-2xs sm:px-1.5">
-                0
+
+              <span
+                key={cartCount}
+                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card-surface px-1 text-[11px] font-black text-brand-teal shadow-2xs transition-transform duration-200 sm:px-1.5"
+              >
+                {cartCount}
               </span>
             </Link>
 

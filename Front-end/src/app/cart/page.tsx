@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -14,6 +13,9 @@ import {
   ShoppingBag,
   Tag,
 } from 'lucide-react';
+
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 import {
   CartItem,
@@ -53,9 +55,7 @@ type ApiCartResponse = {
 };
 
 function normalizeCartItems(data: ApiCartResponse): CartItem[] {
-  if (!Array.isArray(data.cart_items)) {
-    return [];
-  }
+  if (!Array.isArray(data.cart_items)) return [];
 
   return data.cart_items.map((item) => {
     const category =
@@ -82,6 +82,8 @@ export default function Page() {
 
   const [items, setItems] = useState<CartItem[]>([]);
   const [cartMode, setCartMode] = useState<CartMode>('loading');
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [promoCode, setPromoCode] = useState('');
   const [deliveryLocation, setDeliveryLocation] = useState<
     'inside' | 'outside'
@@ -89,32 +91,29 @@ export default function Page() {
   const [error, setError] = useState('');
   const [busyItemIds, setBusyItemIds] = useState<string[]>([]);
 
-  // Load the appropriate cart.
+  // Load cart based on authentication.
   const loadCart = useCallback(async () => {
     try {
+      setError('');
+
       const response = await fetch('/api/carts', {
         method: 'GET',
         cache: 'no-store',
+        credentials: 'include',
       });
 
       const data: ApiCartResponse = await response.json();
 
       if (response.ok) {
-        const serverItems = normalizeCartItems(data);
-        setItems(serverItems);
+        setItems(normalizeCartItems(data));
         setCartMode('account');
-        setError('');
         return;
       }
 
-      // Use the local cart only when the user is a guest.
-      if (
-        response.status === 401 &&
-        data.message === 'Please log in to view your cart.'
-      ) {
+      // Use localStorage when the API identifies the visitor as a guest.
+      if (response.status === 401) {
         setItems(getCartItems());
         setCartMode('guest');
-        setError('');
         return;
       }
 
@@ -128,27 +127,29 @@ export default function Page() {
           : 'Unable to load your cart. Please try again.',
       );
 
-      // Do not silently switch an authenticated user's cart to guest mode.
-      setCartMode((current) =>
-        current === 'loading' ? 'loading' : current,
-      );
+      setCartMode((current) => (current === 'loading' ? 'loading' : current));
     }
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+      setAuthLoading(false);
+    });
+
+    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
     loadCart();
   }, [loadCart]);
 
-  // Keep guest cart synchronized with other components.
+  // Listen for guest cart changes.
   useEffect(() => {
     const handleCartUpdate = () => {
-      setCartMode((currentMode) => {
-        if (currentMode === 'guest') {
-          setItems(getCartItems());
-        }
-
-        return currentMode;
-      });
+      if (cartMode === 'guest') {
+        setItems(getCartItems());
+      }
     };
 
     window.addEventListener('freshmart-cart-updated', handleCartUpdate);
@@ -156,8 +157,9 @@ export default function Page() {
     return () => {
       window.removeEventListener('freshmart-cart-updated', handleCartUpdate);
     };
-  }, []);
+  }, [cartMode]);
 
+  // Product calculations.
   const subtotal = items.reduce(
     (total, item) => total + item.price * item.quantity,
     0,
@@ -168,27 +170,21 @@ export default function Page() {
 
   const total = subtotal + deliveryFee;
 
+  // Total quantity of all products.
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  // Proceed to checkout.
+  // Checkout: only Firebase-authenticated customers can continue.
   const handleCheckout = () => {
-    if (cartMode === 'loading' || items.length === 0) {
-      return;
-    }
-
-    if (cartMode === 'guest') {
-      router.push('/login?redirect=%2Fcheckout');
-      return;
-    }
+    if (authLoading || !currentUser || items.length === 0) return;
 
     router.push('/checkout');
   };
 
-  // Update item quantity.
+  // Update quantity.
   const updateQuantity = async (id: string, amount: number) => {
     const currentItem = items.find((item) => item.id === id);
 
-    if (!currentItem) return;
+    if (!currentItem || busyItemIds.includes(id)) return;
 
     const newQuantity = currentItem.quantity + amount;
 
@@ -196,8 +192,6 @@ export default function Page() {
       await removeItem(id);
       return;
     }
-
-    if (busyItemIds.includes(id)) return;
 
     if (cartMode === 'guest') {
       const updated = updateCartQuantity(id, newQuantity);
@@ -213,6 +207,7 @@ export default function Page() {
 
       const response = await fetch('/api/carts', {
         method: 'PATCH',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
         },
@@ -225,10 +220,16 @@ export default function Page() {
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401) {
+          setItems(getCartItems());
+          setCartMode('guest');
+          return;
+        }
         throw new Error(data.message || 'Unable to update quantity.');
       }
 
       await loadCart();
+      window.dispatchEvent(new Event('freshmart-cart-updated'));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to update cart quantity.',
@@ -238,7 +239,7 @@ export default function Page() {
     }
   };
 
-  // Remove an item.
+  // Remove item.
   const removeItem = async (id: string) => {
     if (busyItemIds.includes(id)) return;
 
@@ -256,15 +257,22 @@ export default function Page() {
 
       const response = await fetch(`/api/carts?id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        credentials: 'include',
       });
 
       const data = await response.json();
 
       if (!response.ok) {
+        if (response.status === 401) {
+          setItems(getCartItems());
+          setCartMode('guest');
+          return;
+        }
         throw new Error(data.message || 'Unable to remove product.');
       }
 
       await loadCart();
+      window.dispatchEvent(new Event('freshmart-cart-updated'));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to remove product.',
@@ -273,6 +281,8 @@ export default function Page() {
       setBusyItemIds((current) => current.filter((itemId) => itemId !== id));
     }
   };
+
+  const checkoutDisabled = authLoading || !currentUser || items.length === 0;
 
   return (
     <main className="min-h-screen bg-page-bg">
@@ -313,7 +323,7 @@ export default function Page() {
           </div>
         ) : (
           <>
-            {/* Error Message */}
+            {/* Error */}
             {error && (
               <div className="mb-6 rounded-xl border border-error/20 bg-error-soft px-4 py-3 text-sm text-error">
                 {error}
@@ -331,23 +341,19 @@ export default function Page() {
               <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-3">
                 {/* Cart Items */}
                 <section className="overflow-hidden rounded-2xl border border-border-subtle bg-card-surface lg:col-span-2">
-                  {/* Cart Header */}
                   <div className="flex items-center justify-between border-b border-border-subtle px-6 py-5">
                     <h2 className="font-bold text-text-heading">Cart Items</h2>
-
                     <span className="text-sm text-text-secondary">
                       {items.length} Products
                     </span>
                   </div>
 
-                  {/* Product List */}
                   <div className="divide-y divide-border-subtle px-6">
                     {items.map((item) => (
                       <div
                         key={item.id}
                         className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center"
                       >
-                        {/* Product Information */}
                         <div className="flex min-w-0 flex-1 items-center gap-4">
                           {item.image ? (
                             <img
@@ -368,11 +374,9 @@ export default function Page() {
                             <p className="mb-1 text-xs text-text-secondary">
                               {item.category}
                             </p>
-
                             <h3 className="font-semibold text-text-heading">
                               {item.name}
                             </h3>
-
                             <p className="mt-1 text-sm font-semibold text-brand-teal">
                               ৳{item.price}
                               <span className="font-normal text-text-secondary">
@@ -383,11 +387,10 @@ export default function Page() {
                           </div>
                         </div>
 
-                        {/* Quantity and Price */}
                         <div className="flex items-center justify-between gap-4 sm:justify-end">
-                          {/* Quantity Controls */}
                           <div className="flex items-center gap-3 rounded-lg border border-border-subtle px-3 py-2">
                             <button
+                              type="button"
                               onClick={() => updateQuantity(item.id, -1)}
                               disabled={busyItemIds.includes(item.id)}
                               aria-label="Decrease quantity"
@@ -401,6 +404,7 @@ export default function Page() {
                             </span>
 
                             <button
+                              type="button"
                               onClick={() => updateQuantity(item.id, 1)}
                               disabled={busyItemIds.includes(item.id)}
                               aria-label="Increase quantity"
@@ -410,13 +414,12 @@ export default function Page() {
                             </button>
                           </div>
 
-                          {/* Item Total */}
                           <span className="w-20 text-right font-bold text-text-heading">
                             ৳{item.price * item.quantity}
                           </span>
 
-                          {/* Remove */}
                           <button
+                            type="button"
                             onClick={() => removeItem(item.id)}
                             disabled={busyItemIds.includes(item.id)}
                             aria-label={`Remove ${item.name}`}
@@ -429,10 +432,9 @@ export default function Page() {
                     ))}
                   </div>
 
-                  {/* Cart Footer */}
                   <div className="border-t border-border-subtle px-6 py-5">
                     <Link
-                      href="/"
+                      href="/products"
                       className="inline-flex items-center gap-2 text-sm font-semibold text-brand-teal transition hover:text-brand-teal-hover"
                     >
                       <ArrowLeft size={17} />
@@ -447,12 +449,10 @@ export default function Page() {
                     Order Summary
                   </h2>
 
-                  {/* Subtotal */}
                   <div className="flex justify-between border-b border-border-subtle pb-5 text-sm">
                     <span className="text-text-secondary">
                       Subtotal ({totalItems} items)
                     </span>
-
                     <span className="font-semibold text-text-heading">
                       ৳{subtotal}
                     </span>
@@ -465,7 +465,6 @@ export default function Page() {
                     </h3>
 
                     <div className="space-y-3">
-                      {/* Inside Dhaka */}
                       <label
                         className={`flex cursor-pointer items-center justify-between rounded-xl border p-4 transition ${
                           deliveryLocation === 'inside'
@@ -482,24 +481,20 @@ export default function Page() {
                             onChange={() => setDeliveryLocation('inside')}
                             className="h-4 w-4 accent-brand-teal"
                           />
-
                           <div>
                             <p className="text-sm font-semibold text-text-heading">
                               Inside Dhaka
                             </p>
-
                             <p className="mt-1 text-xs text-text-secondary">
                               Within Dhaka city
                             </p>
                           </div>
                         </div>
-
                         <span className="text-sm font-bold text-brand-teal">
                           ৳60
                         </span>
                       </label>
 
-                      {/* Outside Dhaka */}
                       <label
                         className={`flex cursor-pointer items-center justify-between rounded-xl border p-4 transition ${
                           deliveryLocation === 'outside'
@@ -516,18 +511,15 @@ export default function Page() {
                             onChange={() => setDeliveryLocation('outside')}
                             className="h-4 w-4 accent-brand-teal"
                           />
-
                           <div>
                             <p className="text-sm font-semibold text-text-heading">
                               Outside Dhaka
                             </p>
-
                             <p className="mt-1 text-xs text-text-secondary">
                               Outside Dhaka city
                             </p>
                           </div>
                         </div>
-
                         <span className="text-sm font-bold text-brand-teal">
                           ৳100
                         </span>
@@ -538,7 +530,6 @@ export default function Page() {
                   {/* Delivery Fee */}
                   <div className="flex justify-between border-b border-border-subtle py-5 text-sm">
                     <span className="text-text-secondary">Delivery Fee</span>
-
                     <span className="font-semibold text-text-heading">
                       ৳{deliveryFee}
                     </span>
@@ -559,7 +550,6 @@ export default function Page() {
                         placeholder="Enter code"
                         className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-page-bg px-3 py-3 text-sm text-text-body outline-none placeholder:text-text-secondary focus:border-brand-teal"
                       />
-
                       <button
                         type="button"
                         className="rounded-xl bg-soft-aqua px-4 text-sm font-semibold text-brand-teal transition hover:bg-soft-aqua/80"
@@ -575,7 +565,6 @@ export default function Page() {
                       <span className="font-bold text-text-heading">
                         Total Amount
                       </span>
-
                       <span className="text-2xl font-bold text-brand-teal">
                         ৳{total}
                       </span>
@@ -584,12 +573,25 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={handleCheckout}
-                      disabled={cartMode === 'loading' || items.length === 0}
+                      disabled={checkoutDisabled}
+                      aria-disabled={checkoutDisabled}
                       className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-teal py-4 font-semibold text-white transition hover:bg-brand-teal-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Proceed to Checkout
                       <ArrowRight size={18} />
                     </button>
+
+                    {!authLoading && !currentUser && (
+                      <p className="mt-3 text-center text-sm font-medium text-error">
+                        Please log in to proceed to checkout.{' '}
+                        <Link
+                          href="/login?redirect=%2Fcheckout"
+                          className="font-bold text-brand-teal underline underline-offset-2"
+                        >
+                          Log in
+                        </Link>
+                      </p>
+                    )}
 
                     <p className="mt-4 text-center text-xs leading-5 text-text-secondary">
                       Delivery charges are calculated based on your selected
@@ -615,7 +617,7 @@ export default function Page() {
                 </p>
 
                 <Link
-                  href="/"
+                  href="/products"
                   className="mt-7 inline-flex items-center gap-2 rounded-xl bg-brand-teal px-6 py-3 font-semibold text-white transition hover:bg-brand-teal-hover"
                 >
                   Start Shopping

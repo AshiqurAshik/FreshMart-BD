@@ -39,8 +39,8 @@ export class CreateOrderDto {
   })
   delivery_zone?: string;
 
-  @IsIn(["COD", "BKASH", "NAGAD"], {
-    message: "Payment method must be COD, BKASH or NAGAD",
+  @IsIn(["COD", "BKASH", "NAGAD", "BANK"], {
+    message: "Payment method must be COD, BKASH, NAGAD or BANK",
   })
   payment_method!: string;
 
@@ -56,14 +56,7 @@ export class CreateOrderDto {
 
 export class UpdateStatusDto {
   @IsIn(
-    [
-      "pending",
-      "confirmed",
-      "processing",
-      "shipped",
-      "delivered",
-      "cancelled",
-    ],
+    ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"],
     { message: "Invalid order status" },
   )
   order_status!: string;
