@@ -1,30 +1,32 @@
+import { NextRequest, NextResponse } from 'next/server';
 
-import { NextRequest, NextResponse } from "next/server";
+import { authSessionSchema } from '@/lib/auth-schema';
 
 import {
   getApiBaseUrl,
   readJson,
+  setSessionCookies,
   upstreamMessage,
-} from "@/lib/auth-server";
+} from '@/lib/auth-server';
 
 export async function POST(request: NextRequest) {
   try {
-    const authorization = request.headers.get("authorization");
+    const authorization = request.headers.get('authorization');
 
-    if (!authorization?.startsWith("Bearer ")) {
+    if (!authorization?.startsWith('Bearer ')) {
       return NextResponse.json(
-        { message: "Firebase ID token is required." },
+        { message: 'Firebase ID token is required.' },
         { status: 401 },
       );
     }
 
     const apiResponse = await fetch(`${getApiBaseUrl()}/auth/google`, {
-      method: "POST",
+      method: 'POST',
       headers: {
         Authorization: authorization,
-        Accept: "application/json",
+        Accept: 'application/json',
       },
-      cache: "no-store",
+      cache: 'no-store',
     });
 
     const payload = await readJson(apiResponse);
@@ -32,20 +34,43 @@ export async function POST(request: NextRequest) {
     if (!apiResponse.ok) {
       return NextResponse.json(
         {
-          message: upstreamMessage(payload, "Google sign-in failed."),
+          message: upstreamMessage(payload, 'Google sign-in failed.'),
         },
         { status: apiResponse.status },
       );
     }
 
-    return NextResponse.json(payload, {
-      status: apiResponse.status,
+    const parsedSession = authSessionSchema.safeParse(payload);
+
+    if (!parsedSession.success) {
+      console.error(
+        'Invalid Google authentication response:',
+        parsedSession.error.flatten(),
+      );
+
+      return NextResponse.json(
+        {
+          message: 'Invalid authentication response from server.',
+        },
+        { status: 502 },
+      );
+    }
+
+    const response = NextResponse.json({
+      message: parsedSession.data.message,
+      user: parsedSession.data.user,
     });
+
+    setSessionCookies(response, parsedSession.data);
+
+    return response;
   } catch (error) {
-    console.error("Google login API error:", error);
+    console.error('Google login API error:', error);
 
     return NextResponse.json(
-      { message: "Unable to connect to the authentication server." },
+      {
+        message: 'Unable to connect to the authentication server.',
+      },
       { status: 500 },
     );
   }

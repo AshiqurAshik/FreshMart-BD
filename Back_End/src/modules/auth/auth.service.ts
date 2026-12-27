@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  UnauthorizedException,
-  ConflictException,
-} from "@nestjs/common";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
 
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
@@ -23,7 +19,6 @@ export class AuthService {
   ) {}
 
   // LEGACY EMAIL/PASSWORD LOGIN
-  // Keep temporarily during Firebase migration.
   async signIn(dto: AuthDto) {
     const user = await this.checkUserByEmail(dto.email);
 
@@ -134,11 +129,22 @@ export class AuthService {
       }
     }
 
+    // Verify account status.
     this.checkAccountStatus(user);
+
+    // Generate NestJS JWT tokens for Firebase users.
+    const tokens = await this.signTokens(user);
+
+    // Persist refresh token in PostgreSQL.
+    await this.userService.setCurrentRefreshToken(
+      user.id,
+      tokens.refresh_token,
+    );
 
     return {
       message: "Firebase authentication successful",
       user: this.getPublicUser(user),
+      ...tokens,
     };
   }
 
@@ -193,7 +199,7 @@ export class AuthService {
     return true;
   }
 
-  // GENERATE LEGACY JWT TOKENS
+  // GENERATE JWT TOKENS
   async signTokens(user: User) {
     const accessPayload = {
       user_id: user.id,
@@ -220,11 +226,11 @@ export class AuthService {
       access_token,
       refresh_token,
       expires_in: 900,
-      token_type: "Bearer",
+      token_type: "Bearer" as const,
     };
   }
 
-  // REFRESH LEGACY JWT TOKENS
+  // REFRESH JWT TOKENS
   async refreshToken(refreshToken: string) {
     if (!refreshToken) {
       throw new UnauthorizedException("Refresh token is required");
@@ -273,7 +279,7 @@ export class AuthService {
     }
   }
 
-  // LEGACY LOGOUT
+  // LOGOUT
   async logout(userId?: string, refreshToken?: string) {
     if (userId) {
       await this.userService.removeRefreshToken(userId);

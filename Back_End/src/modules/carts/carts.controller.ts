@@ -11,6 +11,7 @@ import {
   UseGuards,
   ValidationPipe,
 } from "@nestjs/common";
+
 import { CartsService } from "./carts.service";
 import { AddToCartDto, UpdateCartDto } from "./dto/carts.dto";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -34,6 +35,7 @@ export class CartsController {
     if (req.user.role === "customer" && req.user.user_id !== userId) {
       throw new ForbiddenException("You cannot access another customer's cart");
     }
+
     return await this.cartsService.getCart(userId);
   }
 
@@ -46,20 +48,7 @@ export class CartsController {
     return await this.cartsService.addToCart(userId, dto);
   }
 
-  @Patch(":userId/:id")
-  async updateCartItemWithUser(
-    @Req() req: any,
-    @Param("userId") userId: string,
-    @Param("id") id: string,
-    @Body(new ValidationPipe()) dto: UpdateCartDto,
-  ) {
-    if (req.user.role === "customer" && req.user.user_id !== userId) {
-      throw new ForbiddenException("You cannot update another customer's cart");
-    }
-    const targetUserId = req.user.role === "super_admin" ? userId : req.user.user_id;
-    return await this.cartsService.updateCartItem(targetUserId, id, dto);
-  }
-
+  // Update own cart item
   @Patch(":id")
   async updateCartItem(
     @Req() req: any,
@@ -70,43 +59,65 @@ export class CartsController {
     return await this.cartsService.updateCartItem(userId, id, dto);
   }
 
-  @Delete(":userId/:id")
-  async removeCartItemWithUser(
+  // Update cart item for a specified user
+  @Patch(":userId/:id")
+  async updateCartItemWithUser(
     @Req() req: any,
-    @Param("userId") userId: string, 
-    @Param("id") id: string
+    @Param("userId") userId: string,
+    @Param("id") id: string,
+    @Body(new ValidationPipe()) dto: UpdateCartDto,
   ) {
     if (req.user.role === "customer" && req.user.user_id !== userId) {
-      throw new ForbiddenException("You cannot modify another customer's cart");
+      throw new ForbiddenException("You cannot update another customer's cart");
     }
-    const targetUserId = req.user.role === "super_admin" ? userId : req.user.user_id;
-    return await this.cartsService.removeCartItem(targetUserId, id);
+
+    const targetUserId =
+      req.user.role === "super_admin" ? userId : req.user.user_id;
+
+    return await this.cartsService.updateCartItem(targetUserId, id, dto);
   }
 
+  // Remove own cart item - specific route first
   @Delete("item/:id")
-  async removeCartItem(
-    @Req() req: any,
-    @Param("id") id: string
-  ) {
+  async removeCartItem(@Req() req: any, @Param("id") id: string) {
     const userId = req.user.user_id;
     return await this.cartsService.removeCartItem(userId, id);
   }
 
-  @Delete(":userId")
-  async clearCartWithUser(
+  // Remove cart item for a specified user
+  @Delete(":userId/:id")
+  async removeCartItemWithUser(
     @Req() req: any,
-    @Param("userId") userId: string
+    @Param("userId") userId: string,
+    @Param("id") id: string,
   ) {
     if (req.user.role === "customer" && req.user.user_id !== userId) {
-      throw new ForbiddenException("You cannot clear another customer's cart");
+      throw new ForbiddenException("You cannot modify another customer's cart");
     }
-    const targetUserId = req.user.role === "super_admin" ? userId : req.user.user_id;
-    return await this.cartsService.clearCart(targetUserId);
+
+    const targetUserId =
+      req.user.role === "super_admin" ? userId : req.user.user_id;
+
+    return await this.cartsService.removeCartItem(targetUserId, id);
   }
 
+  // Clear own cart
   @Delete()
   async clearCart(@Req() req: any) {
     const userId = req.user.user_id;
     return await this.cartsService.clearCart(userId);
+  }
+
+  // Clear cart for a specified user
+  @Delete(":userId")
+  async clearCartWithUser(@Req() req: any, @Param("userId") userId: string) {
+    if (req.user.role === "customer" && req.user.user_id !== userId) {
+      throw new ForbiddenException("You cannot clear another customer's cart");
+    }
+
+    const targetUserId =
+      req.user.role === "super_admin" ? userId : req.user.user_id;
+
+    return await this.cartsService.clearCart(targetUserId);
   }
 }
