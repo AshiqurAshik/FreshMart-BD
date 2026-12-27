@@ -1,51 +1,44 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { motion } from "framer-motion";
-import { ArrowRight, ChevronRight } from "lucide-react";
+import Link from 'next/link';
+import { motion } from 'framer-motion';
+import { ArrowRight, ChevronRight } from 'lucide-react';
 
 const categories = [
   {
-    name: "Fruits",
-    slug: "fruits",
-    items: "Mangoes, apples & bananas",
+    name: 'Fruits',
+    slug: 'fruits',
+    items: 'Mangoes, apples & bananas',
     image:
-      "https://images.pexels.com/photos/1132047/pexels-photo-1132047.jpeg?auto=compress&cs=tinysrgb&w=600",
+      'https://images.pexels.com/photos/1132047/pexels-photo-1132047.jpeg?auto=compress&cs=tinysrgb&w=600',
   },
   {
-    name: "Vegetables",
-    slug: "vegetables",
-    items: "Fresh greens, potatoes & onions",
+    name: 'Vegetables',
+    slug: 'vegetables',
+    items: 'Fresh greens, potatoes & onions',
     image:
-      "https://images.pexels.com/photos/1435904/pexels-photo-1435904.jpeg?auto=compress&cs=tinysrgb&w=600",
+      'https://images.pexels.com/photos/1435904/pexels-photo-1435904.jpeg?auto=compress&cs=tinysrgb&w=600',
   },
   {
-    name: "Fish & Meat",
-    slug: "fish-meat",
-    items: "Fresh fish, chicken & beef",
+    name: 'Fish & Meat',
+    slug: 'fish-meat',
+    items: 'Fresh fish, chicken & beef',
     image:
-      "https://images.pexels.com/photos/3655916/pexels-photo-3655916.jpeg?auto=compress&cs=tinysrgb&w=600",
+      'https://images.pexels.com/photos/3655916/pexels-photo-3655916.jpeg?auto=compress&cs=tinysrgb&w=600',
   },
   {
-    name: "Milk & Eggs",
-    slug: "milk-eggs",
-    items: "Farm milk, eggs, butter & yogurt",
+    name: 'Milk & Eggs',
+    slug: 'milk-eggs',
+    items: 'Farm milk, eggs, butter & yogurt',
     image:
-      "https://images.pexels.com/photos/248412/pexels-photo-248412.jpeg?auto=compress&cs=tinysrgb&w=600",
+      'https://images.pexels.com/photos/248412/pexels-photo-248412.jpeg?auto=compress&cs=tinysrgb&w=600',
   },
   {
-    name: "Snacks",
-    slug: "snacks",
-    items: "Biscuits, chips & roasted nuts",
+    name: 'Snacks',
+    slug: 'snacks',
+    items: 'Biscuits, chips & roasted nuts',
     image:
-      "https://images.pexels.com/photos/1583884/pexels-photo-1583884.jpeg?auto=compress&cs=tinysrgb&w=600",
-  },
-  {
-    name: "Drinks",
-    slug: "drinks",
-    items: "Juices, tea, coffee & water",
-    image:
-      "https://images.pexels.com/photos/96974/pexels-photo-96974.jpeg?auto=compress&cs=tinysrgb&w=600",
+      'https://images.pexels.com/photos/1583884/pexels-photo-1583884.jpeg?auto=compress&cs=tinysrgb&w=600',
   },
 ];
 

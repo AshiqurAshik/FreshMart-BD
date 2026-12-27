@@ -12,6 +12,9 @@ export class Category {
   @Column({ type: "text", nullable: true })
   description?: string;
 
+  @Column({ type: "text", nullable: true })
+  image_url?: string | null;
+
   @OneToMany(() => Product, (product) => product.category)
   products!: Product[];
 

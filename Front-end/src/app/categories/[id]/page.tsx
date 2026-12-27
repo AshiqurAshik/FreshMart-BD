@@ -1,0 +1,148 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { getApiBaseUrl } from '@/lib/auth-server';
+
+export const instant = false;
+
+type Product = {
+  id: string;
+  name: string;
+  brand?: string | null;
+  image_url?: string | null;
+  secondary_img_url?: string | null;
+  price: number | string;
+  stock: number;
+  unit: string;
+  category_id?: string;
+  category?: {
+    id: string;
+    name: string;
+  } | null;
+};
+
+type Category = {
+  id: string;
+  name: string;
+};
+
+export default async function CategoryProductsPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const baseUrl = getApiBaseUrl();
+
+  const [productsResponse, categoriesResponse] = await Promise.all([
+    fetch(`${baseUrl}/products`, { cache: 'no-store' }),
+    fetch(`${baseUrl}/categories`, { cache: 'no-store' }),
+  ]);
+
+  if (!productsResponse.ok || !categoriesResponse.ok) {
+    throw new Error('Failed to load category products.');
+  }
+
+  const products: Product[] = await productsResponse.json();
+  const categories: Category[] = await categoriesResponse.json();
+
+  const selectedCategory = categories.find((category) => category.id === id);
+
+  if (!selectedCategory) {
+    notFound();
+  }
+
+  const filteredProducts = products.filter(
+    (product) => product.category?.id === id || product.category_id === id,
+  );
+
+  return (
+    <main className="min-h-screen py-12">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Link
+          href="/categories"
+          className="mb-5 inline-block text-sm text-gray-500 hover:text-green-600"
+        >
+          ← All Categories
+        </Link>
+
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold text-text-heading">
+            {selectedCategory.name}
+          </h1>
+
+          <p className="mt-2 text-sm text-gray-500">
+            {filteredProducts.length} products found
+          </p>
+        </div>
+
+        {filteredProducts.length === 0 ? (
+          <p className="py-12 text-center text-gray-500">
+            No products found in this category.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+            {filteredProducts.map((product) => (
+              <Link
+                key={product.id}
+                href={`/products/${product.id}`}
+                className="group block overflow-hidden rounded-xl border border-gray-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+              >
+                <div className="relative aspect-square overflow-hidden bg-gray-50">
+                  {product.image_url ? (
+                    <>
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-0"
+                      />
+
+                      {product.secondary_img_url && (
+                        <img
+                          src={product.secondary_img_url}
+                          alt={product.name}
+                          className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-gray-400">
+                      No image
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4">
+                  {product.brand && (
+                    <p className="mb-1 text-xs text-gray-500">
+                      {product.brand}
+                    </p>
+                  )}
+
+                  <h2 className="line-clamp-2 font-semibold text-text-heading">
+                    {product.name}
+                  </h2>
+
+                  <p className="mt-1 text-sm text-gray-500">{product.unit}</p>
+
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <span className="font-bold text-text-heading">
+                      ৳ {Number(product.price).toLocaleString('en-BD')}
+                    </span>
+
+                    <span
+                      className={`text-xs ${
+                        product.stock > 0 ? 'text-green-600' : 'text-red-500'
+                      }`}
+                    >
+                      {product.stock > 0 ? 'In Stock' : 'Out of Stock'}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}
