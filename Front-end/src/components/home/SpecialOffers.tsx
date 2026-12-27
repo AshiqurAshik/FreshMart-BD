@@ -95,7 +95,7 @@ export default function SpecialOffers() {
             {/* Primary CTA Button */}
             <div className="mt-6 flex flex-wrap items-center gap-4">
               <Link
-                href="/shop"
+                href="/products"
                 className="group/btn relative isolate inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-brand-teal px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_12px_26px_var(--shadow-teal)] transition-[transform,box-shadow] duration-300 ease-out hover:shadow-[0_16px_32px_var(--shadow-teal-lg)] active:scale-[0.97]"
               >
                 <span

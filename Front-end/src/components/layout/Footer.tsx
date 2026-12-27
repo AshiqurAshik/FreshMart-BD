@@ -18,9 +18,9 @@ import {
 
 const exploreLinks = [
   { label: "Home", href: "/", icon: Home },
-  { label: "Shop All", href: "/shop", icon: ShoppingBag },
+  { label: "All Products", href: "/products", icon: ShoppingBag },
   { label: "Categories", href: "/categories", icon: LayoutGrid },
-  { label: "Special Offers", href: "/shop", icon: Sparkles },
+  { label: "Special Offers", href: "/products", icon: Sparkles },
 ];
 
 const customerCareLinks = [

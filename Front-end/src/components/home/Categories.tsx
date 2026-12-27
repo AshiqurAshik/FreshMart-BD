@@ -103,7 +103,7 @@ export default function Categories() {
             }}
           >
             <Link
-              href={`/shop?category=${item.slug}`}
+              href={`/products?category=${item.slug}`}
               className="group relative flex items-center gap-4 overflow-hidden rounded-2xl border border-border-subtle bg-card-surface p-3.5 shadow-[0_2px_10px_var(--shadow-brand)] transition-[transform,border-color,box-shadow,background-color] duration-600 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-1 hover:border-brand-teal hover:bg-soft-aqua/30 hover:shadow-[0_16px_32px_var(--shadow-brand-md)]"
             >
               {/* Left Accent Bar */}

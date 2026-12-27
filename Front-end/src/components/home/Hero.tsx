@@ -56,7 +56,7 @@ interface HeroSlideData {
 }
 
 /* ---- hero-data ---- */
-const HERO_AUTOPLAY = { enabled: true, delayMs: 7000 };
+const HERO_AUTOPLAY = { enabled: true, delayMs: 2000 };
 
 const item = (
   label: string,

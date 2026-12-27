@@ -74,7 +74,7 @@ export default function WhyChooseUs() {
                   </p>
                 </div>
                 <Link
-                  href="/shop"
+                  href="/products"
                   className="inline-flex items-center gap-1.5 rounded-full bg-card-surface px-4 py-2 text-xs font-extrabold text-text-heading shadow-sm transition-colors hover:bg-soft-aqua"
                 >
                   <span>Shop Fresh</span>

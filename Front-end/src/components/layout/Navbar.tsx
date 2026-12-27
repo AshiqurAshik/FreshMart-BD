@@ -27,7 +27,7 @@ import { auth } from '@/lib/firebase';
 
 const navLinks = [
   { label: 'Home', href: '/', icon: Home },
-  { label: 'Shop', href: '/shop', icon: ShoppingBag },
+  { label: 'Products', href: '/products', icon: ShoppingBag },
   { label: 'Categories', href: '/categories', icon: LayoutGrid },
   { label: 'Contact', href: '/contact', icon: Headset },
 ];
@@ -318,7 +318,7 @@ export default function Navbar() {
 
           {/* Desktop Search */}
           <form
-            action="/shop"
+            action="/products"
             className="group hidden min-w-0 max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[300px]"
           >
             <Search
@@ -473,7 +473,7 @@ export default function Navbar() {
         {/* Mobile Search */}
         <div className="px-3.5 pb-2.5 sm:px-6 sm:pb-3 md:hidden">
           <form
-            action="/shop"
+            action="/products"
             className="mx-auto flex max-w-7xl items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_3px_rgba(15,118,110,0.1)]"
           >
             <Search size={16} className="shrink-0 text-brand-teal" />
