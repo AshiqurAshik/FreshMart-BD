@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import {
   MotionConfig,
   animate,
@@ -109,7 +109,7 @@ const heroSlides: HeroSlideData[] = [
     primaryCta: { label: "Shop Everything", href: "/products" },
     secondaryCta: { label: "Explore Collection", href: "/categories" },
     image: {
-      src: "/images/hero/grocery.png",
+      src: "/images/hero/b1.png",
       label: "Grocery collection: produce, dairy, bread, rice, packaged foods",
       alt: "Vegetables, fruit, milk, dairy, bread, rice and packaged groceries arranged together",
       width: 1200,
@@ -398,7 +398,7 @@ function RestingSlideLayer({
       </svg>
 
       {/* Slide content */}
-      <div className="relative mx-auto flex h-full max-w-7xl flex-col items-center gap-10 px-6 pb-32 pt-8 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:px-10 lg:pt-16 xl:gap-16">
+      <div className="relative mx-auto flex h-full max-w-7xl flex-col items-center gap-10 px-6 py-12 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12 lg:px-10 lg:py-16 xl:gap-16">
         <div className={`order-2 w-full ${imageLeft ? "lg:order-2 lg:pl-14 xl:pl-20" : "lg:order-1 lg:pr-10 xl:pr-14"}`}>
           <HeroContent slide={slide} first={index === 0} />
         </div>
@@ -571,80 +571,6 @@ function RotationalWipe({
   );
 }
 
-/* ---- HeroControls ---- */
-const button =
-  "grid size-11 place-items-center rounded-full border border-white/30 transition hover:bg-[var(--hero-accent)] hover:text-[var(--text-heading)] focus-visible:outline-2 focus-visible:outline-[var(--hero-accent)]";
-
-function HeroControls({
-  ids,
-  index,
-  progress,
-  autoplay,
-  paused,
-  onToggle,
-  onPrev,
-  onNext,
-  onSelect,
-}: {
-  ids: string[];
-  index: number;
-  progress: MotionValue<number>;
-  autoplay: boolean;
-  paused: boolean;
-  onToggle: () => void;
-  onPrev: () => void;
-  onNext: () => void;
-  onSelect: (i: number) => void;
-}) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    <div className="absolute inset-x-0 bottom-5 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-white/15 bg-[var(--text-heading)]/90 p-2 text-white backdrop-blur-md">
-      <button type="button" className={button} onClick={onPrev} aria-label="Previous slide">
-        <ChevronLeft aria-hidden className="size-5" />
-      </button>
-      <span className="text-sm tabular-nums">
-        {pad(index + 1)} / {pad(ids.length)}
-      </span>
-      <div className="flex">
-        {ids.map((id, i) => (
-          <button
-            key={id}
-            type="button"
-            onClick={() => onSelect(i)}
-            aria-label={`Go to slide ${i + 1}`}
-            aria-current={i === index}
-            className="px-1 py-4 focus-visible:outline-2 focus-visible:outline-[var(--hero-accent)]"
-          >
-            <span
-              className={`block h-1 overflow-hidden rounded-full bg-white/30 transition-all ${i === index ? "w-10" : "w-3"}`}
-            >
-              {i === index && (
-                <motion.span
-                  className="block h-full origin-left bg-[var(--hero-accent)]"
-                  style={{ scaleX: autoplay ? progress : 1 }}
-                />
-              )}
-            </span>
-          </button>
-        ))}
-      </div>
-      {autoplay && (
-        <button
-          type="button"
-          className={button}
-          onClick={onToggle}
-          aria-label={paused ? "Start slideshow" : "Pause slideshow"}
-        >
-          {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
-        </button>
-      )}
-      <button type="button" className={button} onClick={onNext} aria-label="Next slide">
-        <ChevronRight aria-hidden className="size-5" />
-      </button>
-    </div>
-  );
-}
-
 /* ---- HeroBanner ---- */
 export default function HeroBanner({
   slides = heroSlides,
@@ -662,7 +588,6 @@ export default function HeroBanner({
   const [rightBorder, setRightBorder] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [stopped, setStopped] = useState(false);
   const reduced = useReducedMotion();
 
   const progress = useMotionValue(0);
@@ -717,7 +642,7 @@ export default function HeroBanner({
   const prev = () => goTo(index - 1, -1);
 
   useAnimationFrame((_, delta) => {
-    if (!canAutoplay || transition || hovered || focused || stopped || document.hidden) return;
+    if (!canAutoplay || transition || hovered || focused || document.hidden) return;
     const value = progress.get() + Math.min(delta, 50) / delayMs;
     if (value >= 1) next();
     else progress.set(value);
@@ -776,7 +701,7 @@ export default function HeroBanner({
       >
         <div
           className="relative min-h-[760px] md:min-h-[900px] lg:min-h-[660px]"
-          aria-live={canAutoplay && !stopped ? "off" : "polite"}
+          aria-live={canAutoplay ? "off" : "polite"}
         >
           {/* Base / Outgoing slide — always fully opaque (opacity: 1) */}
           <motion.div
@@ -826,20 +751,6 @@ export default function HeroBanner({
             />
           ))}
         </div>
-
-        {count > 1 && (
-          <HeroControls
-            ids={slides.map((s) => s.id)}
-            index={transition ? transition.to : index}
-            progress={progress}
-            autoplay={canAutoplay}
-            paused={stopped}
-            onToggle={() => setStopped((v) => !v)}
-            onPrev={prev}
-            onNext={next}
-            onSelect={(i) => goTo(i, i > index ? 1 : -1)}
-          />
-        )}
       </section>
     </MotionConfig>
   );

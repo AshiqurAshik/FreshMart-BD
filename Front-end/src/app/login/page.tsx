@@ -1,11 +1,14 @@
-
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff } from 'lucide-react';
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
 export default function LoginPage() {
@@ -17,35 +20,92 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+  // ROLE-BASED REDIRECTION
+  const redirectByRole = (role: string) => {
+    if (role === 'super_admin') {
+      router.replace('/super_admin');
+    } else if (role === 'admin') {
+      router.replace('/admin');
+    } else if (role === 'customer') {
+      router.replace('/');
+    } else {
+      setError('Your account has an unrecognized role.');
+      return;
+    }
+
+    router.refresh();
+  };
+
+  // EMAIL/PASSWORD LOGIN WITH FIREBASE + NESTJS + POSTGRESQL
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError('');
     setLoading(true);
 
     try {
-      const response = await fetch('/api/auth/login', {
+      // STEP 1: Firebase email/password authentication
+      const result = await signInWithEmailAndPassword(auth, email, password);
+
+      // STEP 2: Get Firebase ID token
+      const idToken = await result.user.getIdToken();
+
+      // STEP 3: Send token to NestJS
+      const response = await fetch('/api/auth/firebase', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
         },
-        body: JSON.stringify({
-          email,
-          password,
-        }),
+        body: JSON.stringify({}),
       });
 
       const data = await response.json();
 
+      // STEP 4: Handle backend response
       if (!response.ok) {
         setError(data.message || 'Unable to sign in. Please try again.');
         return;
       }
 
-      router.replace('/');
-      router.refresh();
-    } catch {
-      setError('Unable to connect. Please check your internet connection.');
+      // STEP 5: Check role and redirect
+      if (!data.user?.role) {
+        setError('Unable to retrieve your account role.');
+        return;
+      }
+
+      redirectByRole(data.user.role);
+    } catch (error: unknown) {
+      console.error('Email/password login error:', error);
+
+      const firebaseError = error as { code?: string };
+
+      switch (firebaseError.code) {
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          setError('Invalid email or password.');
+          break;
+
+        case 'auth/invalid-email':
+          setError('Please enter a valid email address.');
+          break;
+
+        case 'auth/user-disabled':
+          setError('This account has been disabled.');
+          break;
+
+        case 'auth/too-many-requests':
+          setError('Too many attempts. Please try again later.');
+          break;
+
+        case 'auth/network-request-failed':
+          setError('Network error. Please check your connection.');
+          break;
+
+        default:
+          setError('Unable to sign in. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -65,7 +125,7 @@ export default function LoginPage() {
       // STEP 2: Get Firebase ID token
       const idToken = await result.user.getIdToken();
 
-      // STEP 3: Send token to NestJS through Next.js API proxy
+      // STEP 3: Send token to NestJS
       const response = await fetch('/api/auth/google', {
         method: 'POST',
         headers: {
@@ -86,18 +146,29 @@ export default function LoginPage() {
         return;
       }
 
+      // STEP 5: Check role and redirect
+      if (!data.user?.role) {
+        setError('Unable to retrieve your account role.');
+        return;
+      }
+
       console.log('Google login successful:', data.user);
 
-      // STEP 5: Redirect after backend success
-      router.replace('/');
-      router.refresh();
-
-    } catch (error) {
+      redirectByRole(data.user.role);
+    } catch (error: unknown) {
       console.error('Google sign-in error:', error);
 
-      setError(
-        'Google sign-in failed. Please try again.',
-      );
+      const firebaseError = error as { code?: string };
+
+      if (firebaseError.code === 'auth/popup-closed-by-user') {
+        return;
+      }
+
+      if (firebaseError.code === 'auth/popup-blocked') {
+        setError('Your browser blocked the Google sign-in popup.');
+      } else {
+        setError('Google sign-in failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -109,7 +180,6 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute inset-y-0 left-0 z-0 hidden w-1/2 bg-text-heading lg:block" />
 
       <div className="relative z-10 mx-auto grid h-full max-w-7xl grid-cols-1 px-3.5 sm:px-6 lg:grid-cols-2 lg:px-8">
-
         {/* LEFT SIDE */}
         <section className="relative hidden h-full flex-col justify-between overflow-hidden py-10 pr-10 text-white lg:flex">
           <Link
@@ -157,7 +227,6 @@ export default function LoginPage() {
         {/* RIGHT SIDE */}
         <section className="flex h-full items-center justify-center bg-page-bg py-6 lg:py-0">
           <div className="ml-auto w-full max-w-md">
-
             {/* Mobile Logo */}
             <Link
               href="/"
@@ -186,7 +255,6 @@ export default function LoginPage() {
 
             {/* Login Form */}
             <form onSubmit={handleLogin} className="space-y-5">
-
               {/* Email */}
               <div>
                 <label
@@ -341,7 +409,6 @@ export default function LoginPage() {
               </span>
               <div className="h-px flex-1 bg-border-subtle" />
             </div>
-
           </div>
         </section>
       </div>
