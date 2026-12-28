@@ -443,7 +443,7 @@ function ProductsContent() {
             {filteredProducts.map((product) => (
               <article
                 key={product.id}
-                className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#e8eee3] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#cbdcbd] hover:shadow-[0_15px_35px_rgba(24,59,42,0.09)]"
+                className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e8eee3] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#cbdcbd] hover:shadow-[0_15px_35px_rgba(24,59,42,0.09)]"
               >
                 {/* Product Image */}
                 <Link
@@ -487,29 +487,31 @@ function ProductsContent() {
                 </Link>
 
                 {/* Product Information */}
-                <div className="relative z-10 -mt-2 rounded-t-[16px] border-t border-white/60 bg-white/90 px-3 pb-3 pt-2.5 backdrop-blur-xl sm:px-4 sm:pb-3 sm:pt-3">
-                  <p className="mb-1 truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-[#819276]">
-                    {product.brand || 'FreshMart Selection'}
-                  </p>
+                <div className="relative z-10 -mt-2 flex flex-1 flex-col gap-2.5 rounded-t-[16px] border-t border-white/60 bg-white/90 px-3 pb-3 pt-2.5 backdrop-blur-xl sm:px-4 sm:pb-3.5 sm:pt-3">
+                  <div>
+                    <p className="mb-1 truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-[#819276]">
+                      {product.brand || 'FreshMart Selection'}
+                    </p>
 
-                  <div className="flex items-center justify-between gap-2">
-                    <Link
-                      href={`/products/${product.id}`}
-                      className="min-w-0 flex-1"
-                    >
-                      <h3 className="truncate text-[13px] font-semibold text-[#183b2a] transition-colors hover:text-[#689448] sm:text-sm">
-                        {product.name}
-                      </h3>
-                    </Link>
+                    <div className="flex items-center justify-between gap-2">
+                      <Link
+                        href={`/products/${product.id}`}
+                        className="min-w-0 flex-1"
+                      >
+                        <h3 className="truncate text-[13px] font-semibold text-[#183b2a] transition-colors hover:text-[#689448] sm:text-sm">
+                          {product.name}
+                        </h3>
+                      </Link>
 
-                    <span className="shrink-0 text-[10px] font-medium text-[#8a9683] sm:text-xs">
-                      Per {product.unit}
-                    </span>
+                      <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-[#8a9683] sm:text-xs">
+                        Per {product.unit}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Price and Add to Cart */}
-                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#e8eee3] pt-2.5">
-                    <p className="text-lg font-bold tracking-tight text-[#183b2a] sm:text-xl">
+                  <div className="mt-auto flex flex-col items-stretch gap-2 border-t border-[#e8eee3] pt-2.5 md:flex-row md:items-center md:justify-between md:gap-2">
+                    <p className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-[#183b2a] sm:text-lg xl:text-xl">
                       {formatPrice(product.price)}
                     </p>
 
@@ -517,7 +519,7 @@ function ProductsContent() {
                       type="button"
                       disabled={product.stock <= 0 || addingProductId !== null}
                       onClick={() => handleAddToCart(product)}
-                      className={`flex h-9 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all duration-300 sm:px-4 sm:text-sm ${
+                      className={`flex h-9 w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-all duration-300 sm:px-3 md:w-auto xl:px-4 xl:text-sm ${
                         product.stock <= 0
                           ? 'cursor-not-allowed bg-gray-200 text-gray-500'
                           : addingProductId === product.id
@@ -533,12 +535,12 @@ function ProductsContent() {
                         'Adding...'
                       ) : addedProductId === product.id ? (
                         <>
-                          <Check size={15} />
+                          <Check size={14} className="shrink-0" />
                           Added
                         </>
                       ) : (
                         <>
-                          <ShoppingCart size={15} />
+                          <ShoppingCart size={14} className="shrink-0" />
                           Add to Cart
                         </>
                       )}
