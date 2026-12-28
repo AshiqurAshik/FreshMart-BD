@@ -46,6 +46,7 @@ function ProductsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const urlSearch = searchParams.get('search') || searchParams.get('q') || '';
+  const urlCategory = searchParams.get('category') || '';
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,7 +64,18 @@ function ProductsContent() {
 
   const handleClearSearch = () => {
     setSearch('');
-    router.replace('/products', { scroll: false });
+    const next = urlCategory
+      ? `/products?category=${encodeURIComponent(urlCategory)}`
+      : '/products';
+    router.replace(next, { scroll: false });
+  };
+
+  const handleClearCategory = () => {
+    const trimmed = search.trim();
+    const next = trimmed
+      ? `/products?search=${encodeURIComponent(trimmed)}`
+      : '/products';
+    router.replace(next, { scroll: false });
   };
 
   useEffect(() => {
@@ -171,8 +183,19 @@ function ProductsContent() {
     }
   };
 
+  const activeCategoryName = useMemo(() => {
+    if (!urlCategory) return '';
+    return (
+      products.find((p) => p.category?.id === urlCategory)?.category?.name || ''
+    );
+  }, [products, urlCategory]);
+
   const filteredProducts = useMemo(() => {
     let result = [...products];
+
+    if (urlCategory) {
+      result = result.filter((product) => product.category?.id === urlCategory);
+    }
 
     const searchValue = search.trim().toLowerCase();
 
@@ -208,7 +231,7 @@ function ProductsContent() {
     }
 
     return result;
-  }, [products, search, sortBy]);
+  }, [products, search, sortBy, urlCategory]);
 
   return (
     <main className="min-h-screen bg-[#f5f7f1] pb-20">
@@ -308,14 +331,34 @@ function ProductsContent() {
 
         {/* Results Count */}
         {!loading && !error && (
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-[#84917d]">
               Showing{' '}
               <span className="font-semibold text-[#183b2a]">
                 {filteredProducts.length}
               </span>{' '}
               products
+              {activeCategoryName ? (
+                <>
+                  {' '}
+                  in{' '}
+                  <span className="font-semibold text-[#183b2a]">
+                    {activeCategoryName}
+                  </span>
+                </>
+              ) : null}
             </p>
+
+            {urlCategory && (
+              <button
+                type="button"
+                onClick={handleClearCategory}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e3e9dc] bg-white px-3 py-1 text-xs font-semibold text-[#183b2a] transition hover:border-[#7ba755]"
+              >
+                {activeCategoryName || 'Category filter'}
+                <X size={13} />
+              </button>
+            )}
           </div>
         )}
 

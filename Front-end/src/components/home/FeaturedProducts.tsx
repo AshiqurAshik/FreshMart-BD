@@ -3,7 +3,10 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Check, Loader2, ShoppingBag } from 'lucide-react';
+import { addToCart } from '@/lib/cart';
+import GlobalLoader from '@/components/ui/GlobalLoader';
+import { notify } from '@/components/ui/ToastProvider';
 
 type Product = {
   id: string;
@@ -15,6 +18,10 @@ type Product = {
   price: number | string;
   stock: number;
   unit: string;
+  category?: {
+    id: string;
+    name: string;
+  } | null;
 };
 
 const containerVariants = {
@@ -44,6 +51,7 @@ const cardVariants = {
 export default function FeaturedProducts() {
   const [products, setProducts] = useState<Product[]>([]);
   const [addedIds, setAddedIds] = useState<string[]>([]);
+  const [addingId, setAddingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -82,13 +90,73 @@ export default function FeaturedProducts() {
     return () => controller.abort();
   }, []);
 
-  const handleAddToCart = (id: string) => {
-    if (!addedIds.includes(id)) {
-      setAddedIds((prev) => [...prev, id]);
+  const handleAddToCart = async (product: Product) => {
+    if (product.stock <= 0 || addingId) return;
+
+    try {
+      setAddingId(product.id);
+
+      const response = await fetch('/api/carts', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          product_id: product.id,
+          quantity: 1,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const message = Array.isArray(result?.message)
+          ? result.message.join(' ')
+          : result?.message;
+
+        // Guest visitor: follow existing guest cart rule (localStorage via src/lib/cart.ts)
+        if (
+          response.status === 401 &&
+          typeof message === 'string' &&
+          message.toLowerCase().includes('please log in to add products')
+        ) {
+          addToCart({
+            id: product.id,
+            name: product.name,
+            category: product.category?.name || product.brand || 'General',
+            price: Number(product.price),
+            image: product.image_url || '',
+          });
+          notify.success(`${product.name} added to your cart.`);
+        } else {
+          throw new Error(
+            typeof message === 'string'
+              ? message
+              : 'Unable to add product to cart.',
+          );
+        }
+      } else {
+        // Logged-in user: saved in PostgreSQL via NestJS; notify navbar/cart listeners
+        window.dispatchEvent(new Event('freshmart-cart-updated'));
+        notify.success(`${product.name} added to your cart.`);
+      }
+
+      setAddedIds((prev) =>
+        prev.includes(product.id) ? prev : [...prev, product.id],
+      );
 
       setTimeout(() => {
-        setAddedIds((prev) => prev.filter((item) => item !== id));
+        setAddedIds((prev) => prev.filter((item) => item !== product.id));
       }, 1500);
+    } catch (err) {
+      notify.error(
+        err instanceof Error
+          ? err.message
+          : 'Unable to add product to cart.',
+      );
+    } finally {
+      setAddingId(null);
     }
   };
 
@@ -123,7 +191,7 @@ export default function FeaturedProducts() {
             aria-hidden="true"
             className="absolute inset-0 -z-10 origin-left scale-x-0 bg-gradient-to-r from-brand-teal to-brand-teal-hover transition-transform duration-300 ease-out group-hover:scale-x-100"
           />
-          <span>Shop All Products</span>
+          <span>View All Products</span>
           <ArrowRight
             size={15}
             className="transition-transform duration-300 ease-out group-hover:translate-x-1"
@@ -133,8 +201,11 @@ export default function FeaturedProducts() {
 
       {/* Loading */}
       {loading && (
-        <div className="py-16 text-center text-sm font-semibold text-text-secondary">
-          Loading products...
+        <div className="flex justify-center py-16">
+          <GlobalLoader
+            variant="inline"
+            message="Loading featured products..."
+          />
         </div>
       )}
 
@@ -159,10 +230,11 @@ export default function FeaturedProducts() {
           initial="hidden"
           whileInView="visible"
           viewport={{ once: true, amount: 0.15 }}
-          className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4"
         >
-          {products.slice(0, 8).map((product) => {
+          {products.slice(0, 4).map((product) => {
             const isAdded = addedIds.includes(product.id);
+            const isAdding = addingId === product.id;
 
             return (
               <motion.article
@@ -256,19 +328,19 @@ export default function FeaturedProducts() {
                   {/* Add to Cart */}
                   <motion.button
                     type="button"
-                    disabled={product.stock <= 0}
+                    disabled={product.stock <= 0 || isAdding}
                     whileTap={{ scale: 0.94 }}
-                    onClick={() => handleAddToCart(product.id)}
+                    onClick={() => handleAddToCart(product)}
                     aria-label={`Add ${product.name} to cart`}
-                    className={`group/btn relative isolate inline-flex items-center gap-1.5 overflow-hidden rounded-full px-4 py-2 text-xs font-bold text-white transition-[transform,box-shadow] duration-300 ease-out ${
+                    className={`group/btn relative isolate inline-flex items-center gap-1.5 overflow-hidden rounded-full px-3 py-2 text-xs font-bold text-white transition-[transform,box-shadow] duration-300 ease-out sm:px-4 ${
                       product.stock <= 0
                         ? 'cursor-not-allowed bg-gray-400'
                         : isAdded
                           ? 'bg-success shadow-[0_6px_16px_rgba(21,128,61,0.24)]'
-                          : 'cursor-pointer bg-brand-teal shadow-[0_6px_16px_var(--shadow-teal)] hover:shadow-[0_10px_22px_var(--shadow-teal-lg)]'
+                          : 'cursor-pointer bg-brand-teal shadow-[0_6px_16px_var(--shadow-teal)] hover:shadow-[0_10px_22px_var(--shadow-teal-lg)] disabled:opacity-75'
                     }`}
                   >
-                    {!isAdded && product.stock > 0 && (
+                    {!isAdded && !isAdding && product.stock > 0 && (
                       <span
                         aria-hidden="true"
                         className="absolute inset-0 -z-10 origin-left scale-x-0 bg-brand-teal-hover transition-transform duration-300 ease-out group-hover/btn:scale-x-100"
@@ -278,6 +350,18 @@ export default function FeaturedProducts() {
                     <AnimatePresence mode="wait" initial={false}>
                       {product.stock <= 0 ? (
                         <motion.span key="out">Out of Stock</motion.span>
+                      ) : isAdding ? (
+                        <motion.span
+                          key="adding"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.16 }}
+                          className="inline-flex items-center gap-1.5"
+                        >
+                          <Loader2 size={13} className="animate-spin" />
+                          <span>Adding...</span>
+                        </motion.span>
                       ) : isAdded ? (
                         <motion.span
                           key="added"
