@@ -11,7 +11,6 @@ import {
   UserRound,
   PackageSearch,
   Headset,
-  Heart,
   ShieldCheck,
   Clock,
 } from "lucide-react";
@@ -25,7 +24,6 @@ const exploreLinks = [
 
 const customerCareLinks = [
   { label: "My Account", href: "/account", icon: UserRound },
-  { label: "Wishlist", href: "/wishlist", icon: Heart },
   { label: "Track an Order", href: "/orders", icon: PackageSearch },
   { label: "Contact & Support", href: "/contact", icon: Headset },
 ];

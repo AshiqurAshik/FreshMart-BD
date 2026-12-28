@@ -1,7 +1,9 @@
 
 import type { Metadata } from "next";
 import "./globals.css";
+
 import RouteShell from "./admin/RouteShell";
+import ToastProvider from "@/components/ui/ToastProvider";
 
 export const metadata: Metadata = {
   title: "FreshMart BD | Fresh groceries, delivered",
@@ -17,6 +19,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-page-bg text-text-body antialiased">
+        <ToastProvider />
         <RouteShell>{children}</RouteShell>
       </body>
     </html>

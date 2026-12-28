@@ -2,12 +2,27 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
-import { Eye, EyeOff, ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  Eye,
+  EyeOff,
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  MailCheck,
+  RefreshCw,
+} from 'lucide-react';
 
-import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  reload,
+  sendEmailVerification,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 
 import { auth } from '@/lib/firebase';
+import { notify } from '@/components/ui/ToastProvider';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -17,6 +32,18 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [verificationSent, setVerificationSent] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [registeredEmail, setRegisteredEmail] = useState('');
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -69,10 +96,13 @@ export default function RegisterPage() {
         displayName: formData.firstName,
       });
 
-      // 3. Get Firebase ID token
+      // 3. Automatically send Firebase email verification (email/password signup only)
+      await sendEmailVerification(firebaseUser);
+
+      // 4. Get Firebase ID token and register the PostgreSQL user record.
+      // The backend intentionally does not issue JWT session cookies until email is verified.
       const idToken = await firebaseUser.getIdToken();
 
-      // 4. Synchronize user with NestJS and PostgreSQL
       const response = await fetch('/api/auth/firebase', {
         method: 'POST',
         headers: {
@@ -85,15 +115,20 @@ export default function RegisterPage() {
         }),
       });
 
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || 'Unable to complete registration.');
+      // 401 with verification message is expected here for newly created unverified accounts.
+      if (!response.ok && response.status !== 401) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(
+          result.message ||
+            'Your Firebase account was created and verification email was sent, but syncing with FreshMart failed. Please verify your email and sign in once the server is available.',
+        );
       }
 
-      // 5. Registration successful
-      router.push('/');
-      router.refresh();
+      // 5. Show verification confirmation screen with resend cooldown
+      setRegisteredEmail(formData.email.trim());
+      setVerificationSent(true);
+      setResendCooldown(60);
+      notify.success('Verification email sent! Please check your inbox.');
     } catch (err: unknown) {
       console.error('Registration error:', err);
 
@@ -120,6 +155,52 @@ export default function RegisterPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleResendVerification = async () => {
+    if (resending || resendCooldown > 0) return;
+
+    try {
+      setResending(true);
+      const currentUser = auth.currentUser;
+
+      if (!currentUser) {
+        notify.info('Please log in with your email and password to resend the verification email.');
+        router.push('/login');
+        return;
+      }
+
+      await reload(currentUser);
+
+      if (currentUser.emailVerified) {
+        notify.success('Your email is already verified! You can sign in now.');
+        router.push('/login');
+        return;
+      }
+
+      await sendEmailVerification(currentUser);
+      setResendCooldown(60);
+      notify.success('Verification email resent! Check your inbox and spam folder.');
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String(err.code)
+          : '';
+      if (code === 'auth/too-many-requests') {
+        notify.warning('Too many requests. Please wait a minute before trying again.');
+      } else {
+        notify.error('Unable to resend verification email. Please try again.');
+      }
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleGoToLogin = async () => {
+    if (auth.currentUser && !auth.currentUser.emailVerified) {
+      await signOut(auth).catch(() => null);
+    }
+    router.push('/login');
   };
 
   return (
@@ -186,6 +267,56 @@ export default function RegisterPage() {
               </span>
             </Link>
 
+            {/* Verification Sent Confirmation Screen */}
+            {verificationSent ? (
+              <div className="rounded-3xl border border-border-subtle bg-card-surface p-7 text-center shadow-sm">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-soft-aqua text-brand-teal">
+                  <MailCheck size={32} />
+                </div>
+
+                <h2 className="mt-5 text-2xl font-black tracking-tight text-text-heading">
+                  Check Your Email
+                </h2>
+
+                <p className="mt-3 text-sm leading-6 text-text-secondary">
+                  We&apos;ve sent a verification link to{' '}
+                  <span className="font-bold text-text-heading">
+                    {registeredEmail}
+                  </span>
+                  . Please check your inbox and click the link to verify your
+                  account.
+                </p>
+
+                <div className="mt-6 space-y-3">
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resending || resendCooldown > 0}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-brand-teal/30 bg-soft-aqua/40 text-sm font-bold text-brand-teal transition hover:bg-soft-aqua/70 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <RefreshCw
+                      size={16}
+                      className={resending ? 'animate-spin' : ''}
+                    />
+                    {resending
+                      ? 'Sending...'
+                      : resendCooldown > 0
+                        ? `Resend Verification Email (${resendCooldown}s)`
+                        : 'Resend Verification Email'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleGoToLogin}
+                    className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-brand-teal text-sm font-bold text-white shadow-lg shadow-[0_10px_24px_var(--shadow-teal)] transition hover:bg-brand-teal-hover"
+                  >
+                    <ArrowLeft size={17} />
+                    Back to Login
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
             {/* Heading */}
             <div className="mb-7">
               <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-brand-teal">
@@ -509,6 +640,8 @@ export default function RegisterPage() {
                 Sign in
               </Link>
             </p>
+              </>
+            )}
 
             {/* Footer */}
             <div className="mt-6 flex items-center gap-4">

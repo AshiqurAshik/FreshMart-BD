@@ -32,3 +32,15 @@ export class LogoutDto {
     refresh_token?: string;
 
 }
+
+export class FirebaseAuthDto {
+
+    @IsString()
+    @IsOptional()
+    name?: string;
+
+    @IsString()
+    @IsOptional()
+    phone?: string | null;
+
+}

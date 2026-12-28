@@ -15,6 +15,7 @@ import { AddressModule } from "./modules/addresse/address.module";
 import { CategoryModule } from "./modules/category/category.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { UploadsModule } from "./modules/uploads/uploads.module";
+import { TinyPlatesModule } from "./modules/tiny-plates/tiny-plates.module";
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { UploadsModule } from "./modules/uploads/uploads.module";
     OrdersModule,
     CartsModule,
     UploadsModule,
+    TinyPlatesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -89,21 +89,11 @@ export default async function CategoryProductsPage({
               >
                 <div className="relative aspect-square overflow-hidden bg-gray-50">
                   {product.image_url ? (
-                    <>
-                      <img
-                        src={product.image_url}
-                        alt={product.name}
-                        className="h-full w-full object-cover transition-opacity duration-300 group-hover:opacity-0"
-                      />
-
-                      {product.secondary_img_url && (
-                        <img
-                          src={product.secondary_img_url}
-                          alt={product.name}
-                          className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        />
-                      )}
-                    </>
+                    <img
+                      src={product.image_url}
+                      alt={product.name}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <div className="flex h-full items-center justify-center text-gray-400">
                       No image

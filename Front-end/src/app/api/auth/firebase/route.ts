@@ -20,7 +20,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = (await request.json().catch(() => ({}))) as {
+      name?: unknown;
+      phone?: unknown;
+    };
+
+    const payloadToSend: { name?: string; phone?: string } = {};
+    if (typeof body.name === 'string' && body.name.trim()) {
+      payloadToSend.name = body.name.trim();
+    }
+    if (typeof body.phone === 'string' && body.phone.trim()) {
+      payloadToSend.phone = body.phone.trim();
+    }
 
     const apiResponse = await fetch(`${getApiBaseUrl()}/auth/firebase`, {
       method: 'POST',
@@ -29,10 +40,7 @@ export async function POST(request: NextRequest) {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({
-        name: body.name,
-        phone: body.phone,
-      }),
+      body: JSON.stringify(payloadToSend),
       cache: 'no-store',
     });
 

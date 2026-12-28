@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Search,
   SlidersHorizontal,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { addToCart } from '@/lib/cart';
+import GlobalLoader from '@/components/ui/GlobalLoader';
 
 type Product = {
   id: string;
@@ -40,15 +42,41 @@ const formatPrice = (price: number | string) => {
   return `৳${numericPrice.toLocaleString('en-BD')}`;
 };
 
-export default function ProductsPage() {
+function ProductsContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlSearch = searchParams.get('search') || searchParams.get('q') || '';
+  const urlCategory = searchParams.get('category') || '';
+
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlSearch);
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [cartError, setCartError] = useState('');
+
+  // Keep search state synced when navigating from the navbar or direct URL
+  useEffect(() => {
+    setSearch(urlSearch);
+  }, [urlSearch]);
+
+  const handleClearSearch = () => {
+    setSearch('');
+    const next = urlCategory
+      ? `/products?category=${encodeURIComponent(urlCategory)}`
+      : '/products';
+    router.replace(next, { scroll: false });
+  };
+
+  const handleClearCategory = () => {
+    const trimmed = search.trim();
+    const next = trimmed
+      ? `/products?search=${encodeURIComponent(trimmed)}`
+      : '/products';
+    router.replace(next, { scroll: false });
+  };
 
   useEffect(() => {
     const fetchProducts = async () => {
@@ -155,8 +183,19 @@ export default function ProductsPage() {
     }
   };
 
+  const activeCategoryName = useMemo(() => {
+    if (!urlCategory) return '';
+    return (
+      products.find((p) => p.category?.id === urlCategory)?.category?.name || ''
+    );
+  }, [products, urlCategory]);
+
   const filteredProducts = useMemo(() => {
     let result = [...products];
+
+    if (urlCategory) {
+      result = result.filter((product) => product.category?.id === urlCategory);
+    }
 
     const searchValue = search.trim().toLowerCase();
 
@@ -164,8 +203,13 @@ export default function ProductsPage() {
       result = result.filter((product) => {
         const name = product.name?.toLowerCase() || '';
         const brand = product.brand?.toLowerCase() || '';
+        const category = product.category?.name?.toLowerCase() || '';
 
-        return name.includes(searchValue) || brand.includes(searchValue);
+        return (
+          name.includes(searchValue) ||
+          brand.includes(searchValue) ||
+          category.includes(searchValue)
+        );
       });
     }
 
@@ -187,7 +231,7 @@ export default function ProductsPage() {
     }
 
     return result;
-  }, [products, search, sortBy]);
+  }, [products, search, sortBy, urlCategory]);
 
   return (
     <main className="min-h-screen bg-[#f5f7f1] pb-20">
@@ -231,7 +275,7 @@ export default function ProductsPage() {
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch('')}
+                onClick={handleClearSearch}
                 aria-label="Clear search"
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-[#84917d] transition-colors hover:text-[#183b2a]"
               >
@@ -287,34 +331,63 @@ export default function ProductsPage() {
 
         {/* Results Count */}
         {!loading && !error && (
-          <div className="mb-5 flex items-center justify-between">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-[#84917d]">
               Showing{' '}
               <span className="font-semibold text-[#183b2a]">
                 {filteredProducts.length}
               </span>{' '}
               products
+              {activeCategoryName ? (
+                <>
+                  {' '}
+                  in{' '}
+                  <span className="font-semibold text-[#183b2a]">
+                    {activeCategoryName}
+                  </span>
+                </>
+              ) : null}
             </p>
+
+            {urlCategory && (
+              <button
+                type="button"
+                onClick={handleClearCategory}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#e3e9dc] bg-white px-3 py-1 text-xs font-semibold text-[#183b2a] transition hover:border-[#7ba755]"
+              >
+                {activeCategoryName || 'Category filter'}
+                <X size={13} />
+              </button>
+            )}
           </div>
         )}
 
         {/* Loading State */}
         {loading && (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <div
-                key={index}
-                className="overflow-hidden rounded-2xl border border-[#e8eee3] bg-white"
-              >
-                <div className="aspect-square animate-pulse bg-[#e9eee4]" />
+          <div className="space-y-6">
+            <div className="flex justify-center">
+              <GlobalLoader
+                variant="inline"
+                message="Loading fresh products..."
+              />
+            </div>
 
-                <div className="space-y-3 p-3">
-                  <div className="h-2 w-1/3 animate-pulse rounded bg-[#e9eee4]" />
-                  <div className="h-4 w-3/4 animate-pulse rounded bg-[#e9eee4]" />
-                  <div className="h-6 w-1/2 animate-pulse rounded bg-[#e9eee4]" />
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, index) => (
+                <div
+                  key={index}
+                  className="overflow-hidden rounded-2xl border border-[#e8eee3] bg-white"
+                >
+                  <div className="aspect-square animate-pulse bg-[#e9eee4]" />
+
+                  <div className="space-y-3 p-3">
+                    <div className="h-2 w-1/3 animate-pulse rounded bg-[#e9eee4]" />
+                    <div className="h-4 w-3/4 animate-pulse rounded bg-[#e9eee4]" />
+                    <div className="h-6 w-1/2 animate-pulse rounded bg-[#e9eee4]" />
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
 
@@ -355,7 +428,7 @@ export default function ProductsPage() {
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch('')}
+                onClick={handleClearSearch}
                 className="mt-5 text-sm font-semibold text-[#638d45] hover:text-[#183b2a]"
               >
                 Clear search
@@ -478,5 +551,19 @@ export default function ProductsPage() {
         )}
       </section>
     </main>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-[70vh] items-center justify-center bg-[#f5f7f1]">
+          <GlobalLoader variant="inline" message="Loading fresh products..." />
+        </main>
+      }
+    >
+      <ProductsContent />
+    </Suspense>
   );
 }

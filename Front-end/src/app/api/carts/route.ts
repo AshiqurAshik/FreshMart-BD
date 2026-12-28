@@ -1,36 +1,96 @@
-
 import { NextRequest, NextResponse } from "next/server";
-import { ACCESS_COOKIE, getApiBaseUrl, readJson } from "@/lib/auth-server";
+import type { AuthSession } from "@/lib/auth-schema";
+import {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  clearSessionCookies,
+  getApiBaseUrl,
+  readJson,
+  refreshAuthSession,
+  setSessionCookies,
+} from "@/lib/auth-server";
 
-function getAccessToken(request: NextRequest) {
-  return request.cookies.get(ACCESS_COOKIE)?.value;
+function unauthorized(message: string, clearCookies = false) {
+  const response = NextResponse.json({ message }, { status: 401 });
+  if (clearCookies) {
+    clearSessionCookies(response);
+  }
+  return response;
 }
 
-function unauthorized(message: string) {
-  return NextResponse.json({ message }, { status: 401 });
+async function fetchCartWithAuth(
+  request: NextRequest,
+  endpoint: string,
+  init: RequestInit,
+  unauthorizedMessage: string,
+): Promise<NextResponse> {
+  let accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+  const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+  let refreshedSession: AuthSession | null = null;
+
+  // Access token expired/missing but refresh token still exists: refresh first.
+  if (!accessToken) {
+    if (!refreshToken) {
+      return unauthorized(unauthorizedMessage);
+    }
+
+    refreshedSession = await refreshAuthSession(refreshToken);
+
+    if (!refreshedSession) {
+      return unauthorized(unauthorizedMessage, true);
+    }
+
+    accessToken = refreshedSession.access_token;
+  }
+
+  let upstream = await fetch(endpoint, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init.headers || {}),
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: "no-store",
+  });
+
+  // If the access token was rejected as expired/invalid, try refreshing once.
+  if (upstream.status === 401 && !refreshedSession && refreshToken) {
+    refreshedSession = await refreshAuthSession(refreshToken);
+
+    if (refreshedSession) {
+      upstream = await fetch(endpoint, {
+        ...init,
+        headers: {
+          Accept: "application/json",
+          ...(init.headers || {}),
+          Authorization: `Bearer ${refreshedSession.access_token}`,
+        },
+        cache: "no-store",
+      });
+    } else {
+      return unauthorized(unauthorizedMessage, true);
+    }
+  }
+
+  const data = await readJson(upstream);
+  const response = NextResponse.json(data, { status: upstream.status });
+
+  if (refreshedSession) {
+    setSessionCookies(response, refreshedSession);
+  }
+
+  return response;
 }
 
 // GET: Fetch logged-in user's cart
 export async function GET(request: NextRequest) {
   try {
-    const accessToken = getAccessToken(request);
-
-    if (!accessToken) {
-      return unauthorized("Please log in to view your cart.");
-    }
-
-    const response = await fetch(`${getApiBaseUrl()}/carts`, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${accessToken}`,
-      },
-      cache: "no-store",
-    });
-
-    const data = await readJson(response);
-
-    return NextResponse.json(data, { status: response.status });
+    return await fetchCartWithAuth(
+      request,
+      `${getApiBaseUrl()}/carts`,
+      { method: "GET" },
+      "Please log in to view your cart.",
+    );
   } catch (error) {
     console.error("Get cart API error:", error);
 
@@ -44,31 +104,21 @@ export async function GET(request: NextRequest) {
 // POST: Add product to logged-in user's cart
 export async function POST(request: NextRequest) {
   try {
-    const accessToken = getAccessToken(request);
-
-    if (!accessToken) {
-      return unauthorized("Please log in to add products to your cart.");
-    }
-
     const body = await request.json();
 
-    const response = await fetch(`${getApiBaseUrl()}/carts`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+    return await fetchCartWithAuth(
+      request,
+      `${getApiBaseUrl()}/carts`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          product_id: body.product_id,
+          quantity: body.quantity ?? 1,
+        }),
       },
-      body: JSON.stringify({
-        product_id: body.product_id,
-        quantity: body.quantity ?? 1,
-      }),
-      cache: "no-store",
-    });
-
-    const data = await readJson(response);
-
-    return NextResponse.json(data, { status: response.status });
+      "Please log in to add products to your cart.",
+    );
   } catch (error) {
     console.error("Add to cart API error:", error);
 
@@ -82,12 +132,6 @@ export async function POST(request: NextRequest) {
 // PATCH: Update cart item quantity
 export async function PATCH(request: NextRequest) {
   try {
-    const accessToken = getAccessToken(request);
-
-    if (!accessToken) {
-      return unauthorized("Please log in to update your cart.");
-    }
-
     const body = await request.json();
     const { id, quantity } = body;
 
@@ -98,23 +142,16 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const response = await fetch(
+    return await fetchCartWithAuth(
+      request,
       `${getApiBaseUrl()}/carts/${encodeURIComponent(String(id))}`,
       {
         method: "PATCH",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ quantity }),
-        cache: "no-store",
       },
+      "Please log in to update your cart.",
     );
-
-    const data = await readJson(response);
-
-    return NextResponse.json(data, { status: response.status });
   } catch (error) {
     console.error("Update cart API error:", error);
 
@@ -128,30 +165,18 @@ export async function PATCH(request: NextRequest) {
 // DELETE: Remove one item using ?id=... or clear the entire cart
 export async function DELETE(request: NextRequest) {
   try {
-    const accessToken = getAccessToken(request);
-
-    if (!accessToken) {
-      return unauthorized("Please log in to modify your cart.");
-    }
-
     const itemId = request.nextUrl.searchParams.get("id");
 
     const endpoint = itemId
       ? `${getApiBaseUrl()}/carts/item/${encodeURIComponent(itemId)}`
       : `${getApiBaseUrl()}/carts`;
 
-    const response = await fetch(endpoint, {
-      method: "DELETE",
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${accessToken}`,
-      },
-      cache: "no-store",
-    });
-
-    const data = await readJson(response);
-
-    return NextResponse.json(data, { status: response.status });
+    return await fetchCartWithAuth(
+      request,
+      endpoint,
+      { method: "DELETE" },
+      "Please log in to modify your cart.",
+    );
   } catch (error) {
     console.error("Delete cart API error:", error);
 
