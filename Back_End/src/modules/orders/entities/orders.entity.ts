@@ -3,9 +3,11 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from "typeorm";
 import { User } from "../../user/entities/user.entity";
+import { OrderCancellationRequest } from "./order-cancellation-request.entity";
 
 export interface OrderItem {
   product_id: string;
@@ -24,6 +26,9 @@ export class Order {
 
   @Column({ length: 50 })
   order_number!: string;
+
+  @Column({ type: "uuid" })
+  user_id!: string;
 
   // Historical orders must survive customer account deletion
   @ManyToOne(() => User, { onDelete: "RESTRICT" })
@@ -77,6 +82,12 @@ export class Order {
 
   @Column({ type: "text", nullable: true })
   customer_note?: string;
+
+  @Column({ type: "boolean", default: false })
+  stock_restored!: boolean;
+
+  @OneToMany(() => OrderCancellationRequest, (request) => request.order)
+  cancellation_requests?: OrderCancellationRequest[];
 
   @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP(6)" })
   created_at?: Date;

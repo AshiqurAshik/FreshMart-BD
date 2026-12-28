@@ -5,8 +5,11 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
+  MinLength,
 } from "class-validator";
+import { Transform } from "class-transformer";
 
 export class CreateOrderDto {
   @IsUUID()
@@ -66,4 +69,38 @@ export class UpdateStatusDto {
     message: "Invalid payment status",
   })
   payment_status?: string;
+}
+
+export class CreateCancellationRequestDto {
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString({ message: "Cancellation reason must be a string" })
+  @IsNotEmpty({ message: "Cancellation reason is required" })
+  @MinLength(5, {
+    message: "Cancellation reason must be at least 5 characters",
+  })
+  @MaxLength(1000, {
+    message: "Cancellation reason cannot exceed 1000 characters",
+  })
+  reason!: string;
+}
+
+export class RejectCancellationRequestDto {
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString({ message: "Rejection reason must be a string" })
+  @IsNotEmpty({ message: "Rejection reason is required" })
+  @MinLength(3, {
+    message: "Rejection reason must be at least 3 characters",
+  })
+  @MaxLength(1000, {
+    message: "Rejection reason cannot exceed 1000 characters",
+  })
+  rejection_reason!: string;
+}
+
+export class CancellationRequestQueryDto {
+  @IsOptional()
+  @IsIn(["all", "pending", "approved", "rejected"], {
+    message: "Status filter must be all, pending, approved, or rejected",
+  })
+  status?: string;
 }

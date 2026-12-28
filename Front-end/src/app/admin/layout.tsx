@@ -10,6 +10,7 @@ import {
   Package,
   Tags,
   ShoppingCart,
+  Ban,
   Leaf,
   ChevronRight,
   ChevronDown,
@@ -39,6 +40,11 @@ const menuItems = [
   { name: "Products", href: "/admin/products", icon: Package },
   { name: "Categories", href: "/admin/categories", icon: Tags },
   { name: "Orders", href: "/admin/orders", icon: ShoppingCart },
+  {
+    name: "Cancellation Requests",
+    href: "/admin/cancellation-requests",
+    icon: Ban,
+  },
 ];
 
 function formatRole(role: string) {

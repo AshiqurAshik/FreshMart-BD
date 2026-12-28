@@ -4,14 +4,22 @@ import {
   ForbiddenException,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
   ValidationPipe,
 } from "@nestjs/common";
 import { OrdersService } from "./orders.service";
-import { CreateOrderDto, UpdateStatusDto } from "./dto/orders.dto";
+import {
+  CancellationRequestQueryDto,
+  CreateCancellationRequestDto,
+  CreateOrderDto,
+  RejectCancellationRequestDto,
+  UpdateStatusDto,
+} from "./dto/orders.dto";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
 import { Roles } from "../auth/decorators/roles.decorator";
@@ -26,7 +34,8 @@ export class OrdersController {
   @Post("checkout")
   async checkout(
     @Req() req: any,
-    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: false })) dto: CreateOrderDto,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: false }))
+    dto: CreateOrderDto,
   ) {
     const userId = req.user.user_id;
     return await this.ordersService.checkout(userId, dto);
@@ -50,6 +59,58 @@ export class OrdersController {
     return await this.ordersService.getMyOrders(userId);
   }
 
+  // LIST ALL CANCELLATION REQUESTS (ADMIN & SUPER ADMIN ONLY)
+  // Must stay declared above @Get(":id")
+  @Roles("admin", "super_admin")
+  @Get("cancellation-requests")
+  async getAllCancellationRequests(
+    @Query(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    )
+    query: CancellationRequestQueryDto,
+  ) {
+    return await this.ordersService.getAllCancellationRequests(query.status);
+  }
+
+  // APPROVE CANCELLATION REQUEST (ADMIN & SUPER ADMIN ONLY)
+  @Roles("admin", "super_admin")
+  @Patch("cancellation-requests/:requestId/approve")
+  async approveCancellationRequest(
+    @Req() req: any,
+    @Param("requestId", new ParseUUIDPipe()) requestId: string,
+  ) {
+    return await this.ordersService.approveCancellationRequest(
+      requestId,
+      req.user.user_id,
+    );
+  }
+
+  // REJECT CANCELLATION REQUEST (ADMIN & SUPER ADMIN ONLY)
+  @Roles("admin", "super_admin")
+  @Patch("cancellation-requests/:requestId/reject")
+  async rejectCancellationRequest(
+    @Req() req: any,
+    @Param("requestId", new ParseUUIDPipe()) requestId: string,
+    @Body(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    )
+    dto: RejectCancellationRequestDto,
+  ) {
+    return await this.ordersService.rejectCancellationRequest(
+      requestId,
+      req.user.user_id,
+      dto,
+    );
+  }
+
   // GET ALL ORDERS (ADMIN & SUPER ADMIN ONLY)
   @Roles("admin", "super_admin")
   @Get()
@@ -60,29 +121,84 @@ export class OrdersController {
   // GET SINGLE ORDER (WITH OWNERSHIP CHECK FOR CUSTOMER)
   @Roles("customer", "admin", "super_admin")
   @Get(":id")
-  async getOrderById(@Req() req: any, @Param("id") id: string) {
-    const isAdminOrSuperAdmin = ["admin", "super_admin"].includes(req.user.role);
-    return await this.ordersService.getOrderById(id, req.user.user_id, isAdminOrSuperAdmin);
+  async getOrderById(
+    @Req() req: any,
+    @Param("id", new ParseUUIDPipe()) id: string,
+  ) {
+    const isAdminOrSuperAdmin = ["admin", "super_admin"].includes(
+      req.user.role,
+    );
+    return await this.ordersService.getOrderById(
+      id,
+      req.user.user_id,
+      isAdminOrSuperAdmin,
+    );
+  }
+
+  // SUBMIT CANCELLATION REQUEST (ORDER OWNER CUSTOMER ONLY)
+  @Roles("customer")
+  @Post(":id/cancellation-request")
+  async requestCancellation(
+    @Req() req: any,
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    )
+    dto: CreateCancellationRequestDto,
+  ) {
+    return await this.ordersService.requestCancellation(
+      id,
+      req.user.user_id,
+      dto,
+    );
+  }
+
+  // GET CANCELLATION REQUEST STATUS FOR AN ORDER (OWNER OR ADMIN)
+  @Roles("customer", "admin", "super_admin")
+  @Get(":id/cancellation-request")
+  async getCancellationRequestStatus(
+    @Req() req: any,
+    @Param("id", new ParseUUIDPipe()) id: string,
+  ) {
+    const isAdminOrSuperAdmin = ["admin", "super_admin"].includes(
+      req.user.role,
+    );
+    return await this.ordersService.getCancellationRequestForOrder(
+      id,
+      req.user.user_id,
+      isAdminOrSuperAdmin,
+    );
   }
 
   // UPDATE ORDER STATUS (ADMIN & SUPER ADMIN ONLY)
   @Roles("admin", "super_admin")
   @Patch(":id/status")
   async updateStatus(
-    @Param("id") id: string,
-    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: UpdateStatusDto,
+    @Param("id", new ParseUUIDPipe()) id: string,
+    @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+    dto: UpdateStatusDto,
   ) {
     return await this.ordersService.updateStatus(id, dto);
   }
 
-  // CANCEL ORDER (CUSTOMER CAN CANCEL OWN ORDER WHEN RULES PERMIT; ADMIN & SUPER ADMIN)
-  @Roles("customer", "admin", "super_admin")
+  // DIRECT CANCEL ORDER (BLOCKED FOR CUSTOMERS; ADMIN & SUPER ADMIN ONLY)
+  @Roles("admin", "super_admin")
   @Patch(":id/cancel")
   async cancelOrder(
     @Req() req: any,
-    @Param("id") id: string,
+    @Param("id", new ParseUUIDPipe()) id: string,
   ) {
-    const isAdminOrSuperAdmin = ["admin", "super_admin"].includes(req.user.role);
-    return await this.ordersService.cancelOrder(id, req.user.user_id, isAdminOrSuperAdmin);
+    const isAdminOrSuperAdmin = ["admin", "super_admin"].includes(
+      req.user.role,
+    );
+    return await this.ordersService.cancelOrder(
+      id,
+      req.user.user_id,
+      isAdminOrSuperAdmin,
+    );
   }
 }

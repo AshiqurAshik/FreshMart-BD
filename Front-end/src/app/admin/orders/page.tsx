@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Search,
   RefreshCw,
@@ -65,6 +66,16 @@ const statuses = [
   "processing",
   "shipped",
   "delivered",
+  "cancellation_requested",
+  "cancelled",
+];
+
+const editableStatuses = [
+  "pending",
+  "confirmed",
+  "processing",
+  "shipped",
+  "delivered",
   "cancelled",
 ];
 
@@ -82,8 +93,11 @@ const statusStyle: Record<string, string> = {
   processing: "bg-violet-50 text-violet-700",
   shipped: "bg-cyan-50 text-cyan-700",
   delivered: "bg-emerald-50 text-emerald-700",
+  cancellation_requested: "bg-orange-50 text-orange-700",
   cancelled: "bg-red-50 text-red-700",
 };
+
+const formatStatusLabel = (status: string) => status.replace(/_/g, " ");
 
 function StatusBadge({ status }: { status: string }) {
   return (
@@ -92,7 +106,7 @@ function StatusBadge({ status }: { status: string }) {
         statusStyle[status] || "bg-slate-100 text-slate-600"
       }`}
     >
-      {status}
+      {formatStatusLabel(status)}
     </span>
   );
 }
@@ -323,14 +337,22 @@ export default function AdminOrdersPage() {
             </p>
           </div>
 
-          <button
-            onClick={fetchOrders}
-            disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
-          >
-            <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
-            Refresh Orders
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin/cancellation-requests"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800 shadow-sm hover:bg-amber-100"
+            >
+              Cancellation Requests
+            </Link>
+            <button
+              onClick={fetchOrders}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
+              Refresh Orders
+            </button>
+          </div>
         </div>
 
         {/* Statistics */}
@@ -383,7 +405,7 @@ export default function AdminOrdersPage() {
               <option value="all">All Orders</option>
               {statuses.map((status) => (
                 <option key={status} value={status}>
-                  {status.charAt(0).toUpperCase() + status.slice(1)}
+                  {formatStatusLabel(status)}
                 </option>
               ))}
             </select>
@@ -470,23 +492,35 @@ export default function AdminOrdersPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <select
-                          value={order.order_status}
-                          disabled={
-                            updatingId === order.id ||
-                            terminalStatus(order.order_status)
-                          }
-                          onChange={(e) =>
-                            updateOrder(order, "order_status", e.target.value)
-                          }
-                          className="max-w-36 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold capitalize outline-none focus:border-teal-600 disabled:cursor-not-allowed disabled:bg-slate-100"
-                        >
-                          {statuses.map((status) => (
-                            <option key={status} value={status}>
-                              {status}
-                            </option>
-                          ))}
-                        </select>
+                        {order.order_status === "cancellation_requested" ? (
+                          <div className="flex flex-col items-start gap-1">
+                            <StatusBadge status={order.order_status} />
+                            <Link
+                              href="/admin/cancellation-requests"
+                              className="text-[11px] font-semibold text-teal-700 hover:underline"
+                            >
+                              Review request
+                            </Link>
+                          </div>
+                        ) : (
+                          <select
+                            value={order.order_status}
+                            disabled={
+                              updatingId === order.id ||
+                              terminalStatus(order.order_status)
+                            }
+                            onChange={(e) =>
+                              updateOrder(order, "order_status", e.target.value)
+                            }
+                            className="max-w-36 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold capitalize outline-none focus:border-teal-600 disabled:cursor-not-allowed disabled:bg-slate-100"
+                          >
+                            {editableStatuses.map((status) => (
+                              <option key={status} value={status}>
+                                {status}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         {updatingId === order.id && (
                           <p className="mt-1 text-xs text-teal-700">
                             Updating...
@@ -695,27 +729,41 @@ export default function AdminOrdersPage() {
                     <label className="mb-2 block text-xs font-semibold text-slate-500">
                       Order Status
                     </label>
-                    <select
-                      value={selectedOrder.order_status}
-                      disabled={
-                        updatingId === selectedOrder.id ||
-                        terminalStatus(selectedOrder.order_status)
-                      }
-                      onChange={(e) =>
-                        updateOrder(
-                          selectedOrder,
-                          "order_status",
-                          e.target.value,
-                        )
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm capitalize outline-none focus:border-teal-600 disabled:bg-slate-100"
-                    >
-                      {statuses.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </select>
+                    {selectedOrder.order_status === "cancellation_requested" ? (
+                      <div className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2.5 text-xs text-orange-800">
+                        <p className="font-semibold">
+                          Pending Cancellation Request
+                        </p>
+                        <Link
+                          href="/admin/cancellation-requests"
+                          className="mt-1 inline-block font-semibold text-teal-700 hover:underline"
+                        >
+                          Open Cancellation Requests to approve or reject
+                        </Link>
+                      </div>
+                    ) : (
+                      <select
+                        value={selectedOrder.order_status}
+                        disabled={
+                          updatingId === selectedOrder.id ||
+                          terminalStatus(selectedOrder.order_status)
+                        }
+                        onChange={(e) =>
+                          updateOrder(
+                            selectedOrder,
+                            "order_status",
+                            e.target.value,
+                          )
+                        }
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm capitalize outline-none focus:border-teal-600 disabled:bg-slate-100"
+                      >
+                        {editableStatuses.map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
 
                   <div>

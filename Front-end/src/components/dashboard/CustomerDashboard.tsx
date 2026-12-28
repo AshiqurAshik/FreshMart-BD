@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Ban,
   CalendarDays,
   CheckCircle2,
   ChefHat,
@@ -16,6 +18,7 @@ import {
   Eye,
   LayoutDashboard,
   ListChecks,
+  Loader2,
   MapPin,
   Menu,
   Package,
@@ -30,6 +33,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import Swal from 'sweetalert2';
 import type { ServerSessionUser } from '@/lib/auth-server';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 import { notify } from '@/components/ui/ToastProvider';
@@ -60,7 +64,25 @@ type OrderStatus =
   | 'processing'
   | 'shipped'
   | 'delivered'
+  | 'cancellation_requested'
   | 'cancelled';
+
+type CancellationRequestStatus = 'pending' | 'approved' | 'rejected';
+
+type CancellationRequestRecord = {
+  id: string;
+  order_id: string;
+  user_id?: string;
+  reason: string;
+  previous_order_status: string;
+  status: CancellationRequestStatus;
+  rejection_reason?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  stock_restored?: boolean;
+  created_at?: string;
+  updated_at?: string;
+};
 
 type OrderItem = {
   product_id: string;
@@ -91,6 +113,7 @@ type OrderRecord = {
   payment_status: string;
   order_status: string;
   customer_note?: string | null;
+  cancellation_request?: CancellationRequestRecord | null;
   created_at?: string;
   updated_at?: string;
 };
@@ -137,8 +160,17 @@ const ORDER_STATUSES: Array<{ value: 'all' | OrderStatus; label: string }> = [
   { value: 'processing', label: 'Processing' },
   { value: 'shipped', label: 'Shipped' },
   { value: 'delivered', label: 'Delivered' },
+  { value: 'cancellation_requested', label: 'Cancellation Requested' },
   { value: 'cancelled', label: 'Cancelled' },
 ];
+
+const ELIGIBLE_CANCELLATION_STATUSES: OrderStatus[] = [
+  'pending',
+  'confirmed',
+  'processing',
+];
+
+const SEEN_CANCEL_NOTIFICATIONS_KEY = 'fm_seen_cancel_notifications_v1';
 
 const PROGRESS_STEPS: OrderStatus[] = [
   'pending',
@@ -180,11 +212,46 @@ function normalizeStatus(status?: string): OrderStatus {
     s === 'processing' ||
     s === 'shipped' ||
     s === 'delivered' ||
+    s === 'cancellation_requested' ||
     s === 'cancelled'
   ) {
     return s;
   }
   return 'pending';
+}
+
+function formatOrderStatusLabel(status: OrderStatus): string {
+  if (status === 'cancellation_requested') return 'Cancellation Requested';
+  return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+function getCancellationStatusLabel(
+  request?: CancellationRequestRecord | null,
+): string {
+  if (!request) return 'No Request';
+  if (request.status === 'pending') return 'Pending Approval';
+  if (request.status === 'approved') return 'Approved';
+  return 'Rejected';
+}
+
+function cancellationBadgeClasses(request?: CancellationRequestRecord | null) {
+  if (!request) {
+    return 'bg-[#F5F8F2] text-[#829084] border-[#193F2D]/10';
+  }
+  if (request.status === 'pending') {
+    return 'bg-[#FEF3C7]/80 text-[#92400E] border-[#D97706]/30';
+  }
+  if (request.status === 'approved') {
+    return 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/20';
+  }
+  return 'bg-[#FFF1F2] text-[#BE123C] border-[#BE123C]/20';
+}
+
+function canRequestCancellation(order: OrderRecord): boolean {
+  const status = normalizeStatus(order.order_status);
+  if (!ELIGIBLE_CANCELLATION_STATUSES.includes(status)) return false;
+  if (order.cancellation_request) return false;
+  return true;
 }
 
 function statusBadgeClasses(status: OrderStatus) {
@@ -197,6 +264,8 @@ function statusBadgeClasses(status: OrderStatus) {
       return 'bg-[#EEF5E9] text-[#245B3C] border-[#245B3C]/20';
     case 'confirmed':
       return 'bg-[#FEF3C7]/70 text-[#92400E] border-[#B45309]/20';
+    case 'cancellation_requested':
+      return 'bg-[#FEF3C7] text-[#B45309] border-[#D97706]/30';
     case 'cancelled':
       return 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/20';
     default:
@@ -220,6 +289,9 @@ export default function CustomerDashboard({
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedOrder, setSelectedOrder] = useState<OrderRecord | null>(null);
+  const [cancelSubmittingId, setCancelSubmittingId] = useState<string | null>(
+    null,
+  );
 
   // Addresses state (PostgreSQL)
   const [addresses, setAddresses] = useState<AddressRecord[]>([]);
@@ -294,6 +366,50 @@ export default function CustomerDashboard({
       });
 
       setOrders(list);
+
+      // Notify customer about newly approved or rejected cancellation decisions
+      try {
+        const rawSeen = window.localStorage.getItem(
+          SEEN_CANCEL_NOTIFICATIONS_KEY,
+        );
+        const seenList: string[] = rawSeen ? JSON.parse(rawSeen) : [];
+        const seenSet = new Set(Array.isArray(seenList) ? seenList : []);
+        let changed = false;
+
+        for (const order of list) {
+          const req = order.cancellation_request;
+          if (!req || req.status === 'pending') continue;
+          const marker = `${req.id}:${req.status}:${req.reviewed_at || req.updated_at || ''}`;
+          if (seenSet.has(marker)) continue;
+
+          seenSet.add(marker);
+          changed = true;
+
+          if (req.status === 'approved') {
+            notify.success(
+              `Your cancellation request for order ${order.order_number} was approved. Status is now Cancelled.`,
+              { title: 'Cancellation Approved', duration: 7000 },
+            );
+          } else if (req.status === 'rejected') {
+            const reasonSuffix = req.rejection_reason
+              ? ` Reason: ${req.rejection_reason}`
+              : '';
+            notify.warning(
+              `Your cancellation request for order ${order.order_number} was rejected.${reasonSuffix}`,
+              { title: 'Cancellation Rejected', duration: 8000 },
+            );
+          }
+        }
+
+        if (changed) {
+          window.localStorage.setItem(
+            SEEN_CANCEL_NOTIFICATIONS_KEY,
+            JSON.stringify(Array.from(seenSet).slice(-100)),
+          );
+        }
+      } catch {
+        // Ignore storage access errors
+      }
     } catch (err) {
       setOrdersError(
         err instanceof Error ? err.message : 'Unable to load your orders.',
@@ -397,6 +513,199 @@ export default function CustomerDashboard({
   useEffect(() => {
     setCurrentPage(1);
   }, [orderSearch, statusFilter]);
+
+  const refreshOrderCancellationStatus = useCallback(async (orderId: string) => {
+    try {
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(orderId)}/cancellation-request`,
+        {
+          method: 'GET',
+          cache: 'no-store',
+          credentials: 'include',
+        },
+      );
+      if (!response.ok) return;
+      const data = await response.json().catch(() => null);
+      if (!data || typeof data !== 'object') return;
+
+      const updatedStatus =
+        typeof data.order_status === 'string' ? data.order_status : undefined;
+      const updatedRequest: CancellationRequestRecord | null =
+        data.cancellation_request ?? null;
+
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.id === orderId
+            ? {
+                ...item,
+                order_status: updatedStatus ?? item.order_status,
+                cancellation_request: updatedRequest,
+              }
+            : item,
+        ),
+      );
+      setSelectedOrder((prev) =>
+        prev?.id === orderId
+          ? {
+              ...prev,
+              order_status: updatedStatus ?? prev.order_status,
+              cancellation_request: updatedRequest,
+            }
+          : prev,
+      );
+    } catch {
+      // Keep existing order snapshot if background refresh fails
+    }
+  }, []);
+
+  const handleOpenOrderDetails = useCallback(
+    (order: OrderRecord) => {
+      setSelectedOrder(order);
+      void refreshOrderCancellationStatus(order.id);
+    },
+    [refreshOrderCancellationStatus],
+  );
+
+  const handleRequestCancellation = async (order: OrderRecord) => {
+    if (cancelSubmittingId || !canRequestCancellation(order)) return;
+
+    const dialogResult = await Swal.fire({
+      title: 'Request Order Cancellation?',
+      html: `<p style="font-size:13px;color:#475569;margin-bottom:10px;">
+        Order <strong>${order.order_number}</strong> will be sent for admin review.
+        It will <strong>not</strong> be cancelled until an admin approves your request.
+      </p>`,
+      input: 'textarea',
+      inputLabel: 'Cancellation Reason (required)',
+      inputPlaceholder:
+        'Please tell us why you would like to cancel this order...',
+      inputAttributes: {
+        maxlength: '1000',
+        'aria-label': 'Cancellation reason',
+      },
+      icon: 'warning',
+      iconColor: '#d97706',
+      showCancelButton: true,
+      confirmButtonText: 'Submit Request',
+      cancelButtonText: 'Keep Order',
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#64748b',
+      reverseButtons: true,
+      customClass: {
+        popup: 'rounded-2xl border border-[#193F2D]/15 shadow-xl',
+        title: 'text-[#193F2D] font-black',
+        input: 'rounded-xl text-sm',
+        confirmButton: 'rounded-xl font-bold',
+        cancelButton: 'rounded-xl font-bold',
+      },
+      preConfirm: (value) => {
+        const trimmed = typeof value === 'string' ? value.trim() : '';
+        if (!trimmed) {
+          Swal.showValidationMessage('Please provide a cancellation reason.');
+          return false;
+        }
+        if (trimmed.length < 5) {
+          Swal.showValidationMessage(
+            'Reason must be at least 5 characters long.',
+          );
+          return false;
+        }
+        return trimmed;
+      },
+    });
+
+    if (!dialogResult.isConfirmed || !dialogResult.value) return;
+
+    const reason = String(dialogResult.value).trim();
+
+    try {
+      setCancelSubmittingId(order.id);
+      const response = await fetch(
+        `/api/orders/${encodeURIComponent(order.id)}/cancellation-request`,
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason }),
+        },
+      );
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const msg = Array.isArray(data?.message)
+          ? data.message.join(' ')
+          : data?.message || 'Unable to submit cancellation request.';
+        throw new Error(msg);
+      }
+
+      const createdRequest: CancellationRequestRecord | null =
+        data?.cancellation_request ?? null;
+      const updatedOrderStatus: string =
+        data?.order?.order_status || 'cancellation_requested';
+
+      setOrders((prev) =>
+        prev.map((item) =>
+          item.id === order.id
+            ? {
+                ...item,
+                order_status: updatedOrderStatus,
+                cancellation_request: createdRequest,
+              }
+            : item,
+        ),
+      );
+
+      setSelectedOrder((prev) =>
+        prev?.id === order.id
+          ? {
+              ...prev,
+              order_status: updatedOrderStatus,
+              cancellation_request: createdRequest,
+            }
+          : prev,
+      );
+
+      notify.success(
+        'Cancellation Pending Admin Approval. We will notify you once an admin reviews your request.',
+        { title: 'Request Submitted', duration: 6000 },
+      );
+
+      await Swal.fire({
+        icon: 'success',
+        iconColor: '#245B3C',
+        title: 'Cancellation Pending Admin Approval',
+        text: `Your cancellation request for order ${order.order_number} has been submitted and is awaiting admin approval.`,
+        confirmButtonColor: '#193F2D',
+        confirmButtonText: 'OK',
+        customClass: {
+          popup: 'rounded-2xl border border-[#193F2D]/15 shadow-xl',
+          title: 'text-[#193F2D] font-black',
+          confirmButton: 'rounded-xl font-bold',
+        },
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to submit cancellation request.';
+      notify.error(msg);
+      await Swal.fire({
+        icon: 'error',
+        iconColor: '#dc2626',
+        title: 'Request Failed',
+        text: msg,
+        confirmButtonColor: '#193F2D',
+        customClass: {
+          popup: 'rounded-2xl border border-[#193F2D]/15 shadow-xl',
+          title: 'text-[#193F2D] font-black',
+          confirmButton: 'rounded-xl font-bold',
+        },
+      });
+    } finally {
+      setCancelSubmittingId(null);
+    }
+  };
 
   const openAddAddress = () => {
     setEditingAddress(null);
@@ -922,6 +1231,7 @@ export default function CustomerDashboard({
                             <th className="px-4 py-3.5">Items</th>
                             <th className="px-4 py-3.5">Total</th>
                             <th className="px-4 py-3.5">Status</th>
+                            <th className="px-4 py-3.5">Cancellation</th>
                             <th className="px-6 py-3.5 text-right">Action</th>
                           </tr>
                         </thead>
@@ -947,15 +1257,24 @@ export default function CustomerDashboard({
                                 </td>
                                 <td className="px-4 py-4">
                                   <span
-                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClasses(status)}`}
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${statusBadgeClasses(status)}`}
                                   >
-                                    {status}
+                                    {formatOrderStatusLabel(status)}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${cancellationBadgeClasses(order.cancellation_request)}`}
+                                  >
+                                    {getCancellationStatusLabel(
+                                      order.cancellation_request,
+                                    )}
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                   <button
                                     type="button"
-                                    onClick={() => setSelectedOrder(order)}
+                                    onClick={() => handleOpenOrderDetails(order)}
                                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#193F2D]/15 px-3.5 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#F5F8F2]"
                                   >
                                     <Eye size={13} />
@@ -1076,6 +1395,7 @@ export default function CustomerDashboard({
                             <th className="px-4 py-3.5">Items</th>
                             <th className="px-4 py-3.5">Total</th>
                             <th className="px-4 py-3.5">Status</th>
+                            <th className="px-4 py-3.5">Cancellation</th>
                             <th className="px-6 py-3.5 text-right">Action</th>
                           </tr>
                         </thead>
@@ -1101,15 +1421,24 @@ export default function CustomerDashboard({
                                 </td>
                                 <td className="px-4 py-4">
                                   <span
-                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold capitalize ${statusBadgeClasses(status)}`}
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${statusBadgeClasses(status)}`}
                                   >
-                                    {status}
+                                    {formatOrderStatusLabel(status)}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-4">
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${cancellationBadgeClasses(order.cancellation_request)}`}
+                                  >
+                                    {getCancellationStatusLabel(
+                                      order.cancellation_request,
+                                    )}
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 text-right">
                                   <button
                                     type="button"
-                                    onClick={() => setSelectedOrder(order)}
+                                    onClick={() => handleOpenOrderDetails(order)}
                                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#193F2D]/15 px-3.5 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#F5F8F2]"
                                   >
                                     <Eye size={13} />
@@ -1389,15 +1718,24 @@ export default function CustomerDashboard({
                           Order Progress
                         </span>
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold capitalize ${statusBadgeClasses(status)}`}
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusBadgeClasses(status)}`}
                         >
-                          {status}
+                          {formatOrderStatusLabel(status)}
                         </span>
                       </div>
 
                       {status === 'cancelled' ? (
-                        <p className="mt-2 text-xs font-medium text-red-600">
-                          This order has been cancelled.
+                        <p className="mt-2 text-xs font-semibold text-red-600">
+                          Cancelled — This order has been cancelled
+                          {selectedOrder.cancellation_request?.status ===
+                          'approved'
+                            ? ' after admin approval.'
+                            : '.'}
+                        </p>
+                      ) : status === 'cancellation_requested' ? (
+                        <p className="mt-2 text-xs font-semibold text-[#B45309]">
+                          Cancellation Pending Admin Approval. Order progress is
+                          paused while an admin reviews your request.
                         </p>
                       ) : (
                         <div className="mt-4 grid grid-cols-5 gap-1.5">
@@ -1425,6 +1763,139 @@ export default function CustomerDashboard({
                           })}
                         </div>
                       )}
+                    </div>
+
+                    {/* Cancellation Request Status & Action */}
+                    <div className="mt-4 rounded-2xl border border-[#193F2D]/12 bg-white p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#193F2D]">
+                          <AlertCircle size={14} className="text-[#245B3C]" />
+                          Cancellation Status
+                        </span>
+                        <span
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${cancellationBadgeClasses(selectedOrder.cancellation_request)}`}
+                        >
+                          {getCancellationStatusLabel(
+                            selectedOrder.cancellation_request,
+                          )}
+                        </span>
+                      </div>
+
+                      {selectedOrder.cancellation_request?.status ===
+                        'pending' && (
+                        <div className="mt-3 rounded-xl border border-[#D97706]/30 bg-[#FEF3C7]/60 p-3 text-xs text-[#92400E]">
+                          <p className="font-bold">
+                            Cancellation Pending Admin Approval
+                          </p>
+                          <p className="mt-1 leading-relaxed">
+                            <span className="font-semibold">Your reason: </span>
+                            {selectedOrder.cancellation_request.reason}
+                          </p>
+                          {selectedOrder.cancellation_request.created_at && (
+                            <p className="mt-1 text-[11px] opacity-80">
+                              Requested on{' '}
+                              {formatDate(
+                                selectedOrder.cancellation_request.created_at,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {selectedOrder.cancellation_request?.status ===
+                        'approved' && (
+                        <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                          <p className="font-bold">Cancelled</p>
+                          <p className="mt-1 leading-relaxed">
+                            Your cancellation request was approved by an admin.
+                          </p>
+                          <p className="mt-1 leading-relaxed">
+                            <span className="font-semibold">Your reason: </span>
+                            {selectedOrder.cancellation_request.reason}
+                          </p>
+                          {selectedOrder.cancellation_request.reviewed_at && (
+                            <p className="mt-1 text-[11px] opacity-80">
+                              Approved on{' '}
+                              {formatDate(
+                                selectedOrder.cancellation_request.reviewed_at,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {selectedOrder.cancellation_request?.status ===
+                        'rejected' && (
+                        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                          <p className="font-bold">
+                            Cancellation Request Rejected
+                          </p>
+                          <p className="mt-1 leading-relaxed">
+                            <span className="font-semibold">
+                              Rejection reason:{' '}
+                            </span>
+                            {selectedOrder.cancellation_request
+                              .rejection_reason || 'No reason provided.'}
+                          </p>
+                          <p className="mt-1 leading-relaxed opacity-90">
+                            <span className="font-semibold">Your reason: </span>
+                            {selectedOrder.cancellation_request.reason}
+                          </p>
+                          {selectedOrder.cancellation_request.reviewed_at && (
+                            <p className="mt-1 text-[11px] opacity-80">
+                              Reviewed on{' '}
+                              {formatDate(
+                                selectedOrder.cancellation_request.reviewed_at,
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {!selectedOrder.cancellation_request &&
+                        canRequestCancellation(selectedOrder) && (
+                          <div className="mt-3 flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                            <p className="text-xs leading-relaxed text-[#475569]">
+                              No Request. Need to cancel this order? Submit a
+                              cancellation request for admin approval.
+                            </p>
+                            <button
+                              type="button"
+                              disabled={
+                                cancelSubmittingId === selectedOrder.id
+                              }
+                              onClick={() =>
+                                handleRequestCancellation(selectedOrder)
+                              }
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {cancelSubmittingId === selectedOrder.id ? (
+                                <>
+                                  <Loader2 size={14} className="animate-spin" />
+                                  Submitting...
+                                </>
+                              ) : (
+                                <>
+                                  <Ban size={14} />
+                                  Request Cancellation
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
+
+                      {!selectedOrder.cancellation_request &&
+                        !canRequestCancellation(selectedOrder) && (
+                          <p className="mt-2 text-xs text-[#829084]">
+                            {status === 'shipped'
+                              ? 'This order has already been shipped and is no longer eligible for cancellation.'
+                              : status === 'delivered'
+                                ? 'This order has already been delivered and cannot be cancelled.'
+                                : status === 'cancelled'
+                                  ? 'This order is already cancelled.'
+                                  : 'Cancellation requests are not available for this order.'}
+                          </p>
+                        )}
                     </div>
 
                     {/* Items */}
