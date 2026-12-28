@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import GlobalLoader from '@/components/ui/GlobalLoader';
 import Link from 'next/link';
 
 type Category = {
@@ -59,9 +60,12 @@ export default function CategoriesPage() {
         </h1>
 
         {loading && (
-          <p className="py-12 text-center text-gray-500">
-            Loading categories...
-          </p>
+          <div className="flex justify-center py-12">
+            <GlobalLoader
+              variant="inline"
+              message="Loading categories..."
+            />
+          </div>
         )}
 
         {error && <p className="py-12 text-center text-red-500">{error}</p>}

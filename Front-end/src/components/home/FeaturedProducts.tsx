@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, Check, Heart, ShoppingBag } from 'lucide-react';
+import { ArrowRight, Check, ShoppingBag } from 'lucide-react';
 
 type Product = {
   id: string;
@@ -43,7 +43,6 @@ const cardVariants = {
 
 export default function FeaturedProducts() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [wishlist, setWishlist] = useState<string[]>([]);
   const [addedIds, setAddedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,12 +81,6 @@ export default function FeaturedProducts() {
 
     return () => controller.abort();
   }, []);
-
-  const toggleWishlist = (id: string) => {
-    setWishlist((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  };
 
   const handleAddToCart = (id: string) => {
     if (!addedIds.includes(id)) {
@@ -169,7 +162,6 @@ export default function FeaturedProducts() {
           className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
         >
           {products.slice(0, 8).map((product) => {
-            const isSaved = wishlist.includes(product.id);
             const isAdded = addedIds.includes(product.id);
 
             return (
@@ -226,25 +218,6 @@ export default function FeaturedProducts() {
                         {product.brand || 'Fresh'}
                       </span>
                     </div>
-
-                    {/* Wishlist */}
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.8 }}
-                      whileHover={{ scale: 1.08 }}
-                      onClick={() => toggleWishlist(product.id)}
-                      aria-label={`Add ${product.name} to wishlist`}
-                      className={`absolute right-2.5 top-2.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border backdrop-blur-md transition-colors duration-200 ${
-                        isSaved
-                          ? 'border-error-border bg-error-soft text-error'
-                          : 'border-white/70 bg-card-surface/90 text-text-secondary hover:border-brand-teal hover:bg-card-surface hover:text-error'
-                      }`}
-                    >
-                      <Heart
-                        size={14}
-                        className={isSaved ? 'fill-error' : ''}
-                      />
-                    </motion.button>
 
                     {/* Unit */}
                     <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg border border-border-subtle bg-card-surface/95 px-2.5 py-0.5 text-[11px] font-bold text-text-heading backdrop-blur-sm transition-transform duration-300 ease-out group-hover:-translate-y-0.5">

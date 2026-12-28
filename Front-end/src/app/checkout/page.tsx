@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import GlobalLoader from '@/components/ui/GlobalLoader';
 import {
   MapPin,
   Plus,
@@ -679,9 +680,12 @@ export default function Page() {
             </div>
 
             {pageLoading ? (
-              <p className="py-5 text-sm text-[#829084]">
-                Loading your saved addresses...
-              </p>
+              <div className="flex justify-center py-6">
+                <GlobalLoader
+                  variant="inline"
+                  message="Loading your saved addresses..."
+                />
+              </div>
             ) : (
               <>
                 {addressError && (
@@ -972,9 +976,12 @@ export default function Page() {
 
             <div className="space-y-5 p-6">
               {pageLoading ? (
-                <p className="py-5 text-center text-sm text-[#829084]">
-                  Loading your cart...
-                </p>
+                <div className="flex justify-center py-6">
+                  <GlobalLoader
+                    variant="inline"
+                    message="Loading your cart..."
+                  />
+                </div>
               ) : cartError ? (
                 <p className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
                   {cartError}

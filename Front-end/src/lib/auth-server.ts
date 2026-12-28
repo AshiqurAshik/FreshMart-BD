@@ -1,4 +1,5 @@
 import type { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import { authSessionSchema, type AuthSession } from '@/lib/auth-schema';
 
 export const ACCESS_COOKIE = 'fst_access_token';
@@ -113,6 +114,90 @@ export async function refreshAuthSession(
     const parsed = authSessionSchema.safeParse(payload);
 
     return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export type ServerSessionUser = AuthSession['user'];
+
+async function fetchProfileWithToken(
+  accessToken: string,
+): Promise<{ status: number; user: ServerSessionUser | null }> {
+  const response = await fetch(`${getApiBaseUrl()}/users/me`, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    cache: 'no-store',
+  });
+
+  if (!response.ok) {
+    return { status: response.status, user: null };
+  }
+
+  const payload = await readJson(response);
+
+  if (!payload || typeof payload !== 'object') {
+    return { status: response.status, user: null };
+  }
+
+  const raw = payload as Record<string, unknown>;
+  const id = typeof raw.id === 'string' ? raw.id : '';
+  const name = typeof raw.name === 'string' ? raw.name : '';
+  const email = typeof raw.email === 'string' ? raw.email : '';
+  const phone =
+    typeof raw.phone === 'string' || raw.phone === null ? raw.phone : null;
+  const role = typeof raw.role === 'string' ? raw.role : '';
+  const account_status =
+    typeof raw.account_status === 'string' ? raw.account_status : '';
+
+  if (!id || !email || !role || account_status !== 'active') {
+    return { status: 401, user: null };
+  }
+
+  return {
+    status: response.status,
+    user: { id, name, email, phone, role, account_status },
+  };
+}
+
+/**
+ * Verifies the authenticated user on the server using the HTTP-only
+ * `fst_access_token` / `fst_refresh_token` cookies against the NestJS backend.
+ * Never exposes tokens to client-side JavaScript.
+ */
+export async function getServerSessionUser(): Promise<ServerSessionUser | null> {
+  try {
+    const cookieStore = await cookies();
+    const accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
+    const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
+
+    if (accessToken) {
+      const result = await fetchProfileWithToken(accessToken);
+
+      if (result.user) {
+        return result.user;
+      }
+
+      if (result.status !== 401) {
+        return null;
+      }
+    }
+
+    if (!refreshToken) {
+      return null;
+    }
+
+    const refreshed = await refreshAuthSession(refreshToken);
+
+    if (!refreshed) {
+      return null;
+    }
+
+    const retried = await fetchProfileWithToken(refreshed.access_token);
+    return retried.user;
   } catch {
     return null;
   }

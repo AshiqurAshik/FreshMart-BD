@@ -23,6 +23,7 @@ import {
   updateCartQuantity,
   removeFromCart,
 } from '@/lib/cart';
+import GlobalLoader from '@/components/ui/GlobalLoader';
 
 type CartMode = 'loading' | 'guest' | 'account';
 
@@ -318,8 +319,11 @@ export default function Page() {
 
         {/* Loading */}
         {cartMode === 'loading' ? (
-          <div className="rounded-2xl border border-border-subtle bg-card-surface px-6 py-20 text-center">
-            <p className="text-sm text-text-secondary">Loading your cart...</p>
+          <div className="flex justify-center rounded-2xl border border-border-subtle bg-card-surface px-6 py-20">
+            <GlobalLoader
+              variant="inline"
+              message="Loading your cart..."
+            />
           </div>
         ) : (
           <>

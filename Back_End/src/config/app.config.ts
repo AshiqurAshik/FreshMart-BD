@@ -38,6 +38,7 @@ export const envSchema = z
     NETWORK_NAME: z.string().default("mainnet"),
     CHAIN_ID: z.coerce.number().default(1),
     PRIVATE_KEY: z.string().optional(),
+    FRESHMART_TINYPLATES_API_KEY: z.string().min(1).optional(),
   })
   .transform((envs) => {
     return {

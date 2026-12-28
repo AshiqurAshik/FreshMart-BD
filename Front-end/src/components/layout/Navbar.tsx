@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
   ShoppingBag,
-  Heart,
   UserRound,
   Menu,
   X,
@@ -16,6 +15,7 @@ import {
   Sparkles,
   Home,
   LayoutGrid,
+  LayoutDashboard,
   Headset,
   PackageSearch,
   LogOut,
@@ -33,6 +33,12 @@ const navLinks = [
   { label: 'Categories', href: '/categories', icon: LayoutGrid },
   { label: 'Contact', href: '/contact', icon: Headset },
 ];
+
+const dashboardNavLink = {
+  label: 'Dashboard',
+  href: '/dashboard',
+  icon: LayoutDashboard,
+};
 
 const announcements = [
   'Freshness delivered to your doorstep. Enjoy shopping with FreshMart BD!',
@@ -83,10 +89,14 @@ function FreshMartLogoMark() {
 
 export default function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(
+    () => searchParams.get('search') || searchParams.get('q') || '',
+  );
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [isFading, setIsFading] = useState(false);
 
@@ -117,8 +127,15 @@ export default function Navbar() {
     [pathname],
   );
 
+  // Show Dashboard only after Firebase finishes checking and confirms a user
+  const showDashboard = !authLoading && Boolean(currentUser);
+  const visibleNavLinks = showDashboard
+    ? [...navLinks, dashboardNavLink]
+    : navLinks;
+
   const updatePill = useCallback(() => {
-    const activeIndex = navLinks.findIndex((link) => isActive(link.href));
+    const links = showDashboard ? [...navLinks, dashboardNavLink] : navLinks;
+    const activeIndex = links.findIndex((link) => isActive(link.href));
     const activeEl = linkRefs.current[activeIndex];
 
     if (activeEl) {
@@ -130,7 +147,7 @@ export default function Navbar() {
     } else {
       setPillStyle((prev) => ({ ...prev, opacity: 0 }));
     }
-  }, [isActive]);
+  }, [isActive, showDashboard]);
 
   // Listen for Firebase authentication changes
   useEffect(() => {
@@ -141,6 +158,25 @@ export default function Navbar() {
 
     return () => unsubscribe();
   }, []);
+
+  // Keep navbar search input synced with URL query when on /products
+  useEffect(() => {
+    if (pathname === '/products') {
+      const urlQuery = searchParams.get('search') || searchParams.get('q') || '';
+      setSearchQuery(urlQuery);
+    }
+  }, [pathname, searchParams]);
+
+  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = searchQuery.trim();
+    setSidebarOpen(false);
+    if (trimmed) {
+      router.push(`/products?search=${encodeURIComponent(trimmed)}`);
+    } else {
+      router.push('/products');
+    }
+  };
 
   // Load cart count for both logged-in (PostgreSQL) and guest (localStorage) carts
   const refreshCartCount = useCallback(async () => {
@@ -304,7 +340,7 @@ export default function Navbar() {
         </div>
 
         {/* Main Navbar */}
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-4 sm:px-6 sm:py-3.5 lg:gap-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5 lg:gap-4 lg:px-8">
           {/* Logo */}
           <Link
             href="/"
@@ -323,7 +359,7 @@ export default function Navbar() {
                 </span>
               </span>
 
-              <span className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal sm:mt-1 sm:block">
+              <span className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal xl:mt-1 xl:block">
                 Freshness Delivered
               </span>
             </span>
@@ -345,7 +381,7 @@ export default function Navbar() {
               className="pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-brand-teal shadow-[0_4px_12px_var(--shadow-teal)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
 
-            {navLinks.map((link, index) => {
+            {visibleNavLinks.map((link, index) => {
               const active = isActive(link.href);
 
               return (
@@ -355,7 +391,7 @@ export default function Navbar() {
                     linkRefs.current[index] = el;
                   }}
                   href={link.href}
-                  className={`relative z-10 whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold tracking-wide transition-colors duration-300 xl:px-5 ${
+                  className={`relative z-10 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-bold tracking-wide transition-colors duration-300 xl:px-4 ${
                     active
                       ? 'text-white'
                       : 'text-text-heading hover:text-brand-teal'
@@ -370,26 +406,47 @@ export default function Navbar() {
           {/* Desktop Search */}
           <form
             action="/products"
-            className="group hidden min-w-0 max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[300px]"
+            onSubmit={handleSearchSubmit}
+            className="group hidden h-10 min-w-[160px] max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[290px]"
           >
-            <Search
-              size={16}
-              className="shrink-0 text-brand-teal transition-colors duration-300 group-focus-within:text-brand-teal-hover"
-            />
+            <button
+              type="submit"
+              aria-label="Search products"
+              className="flex shrink-0 cursor-pointer items-center justify-center text-brand-teal transition-colors duration-300 hover:text-brand-teal-hover"
+            >
+              <Search size={16} />
+            </button>
 
             <input
-              name="q"
+              name="search"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search products"
               placeholder="Search groceries..."
-              className="w-full min-w-0 bg-transparent pl-2 text-xs font-medium text-text-body outline-none placeholder:text-text-secondary lg:text-sm"
+              className="w-full min-w-0 bg-transparent px-2 text-xs font-medium text-text-body outline-none placeholder:text-text-secondary lg:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
+
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  if (pathname === '/products') {
+                    router.replace('/products', { scroll: false });
+                  }
+                }}
+                aria-label="Clear search"
+                className="mr-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary transition hover:bg-soft-aqua/60 hover:text-brand-teal"
+              >
+                <X size={13} />
+              </button>
+            )}
 
             <button
               type="submit"
               aria-label="Submit search"
-              className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-teal text-white shadow-xs transition-all duration-300 hover:bg-brand-teal-hover lg:h-8 lg:w-8"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-teal text-white shadow-xs transition-all duration-300 hover:bg-brand-teal-hover"
             >
               <ArrowRight size={14} />
             </button>
@@ -397,15 +454,6 @@ export default function Navbar() {
 
           {/* Action Buttons */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Wishlist */}
-            <Link
-              href="/wishlist"
-              aria-label="Wishlist"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal hover:shadow-sm sm:h-10 sm:w-10"
-            >
-              <Heart size={18} strokeWidth={2.1} />
-            </Link>
-
             {/* Cart */}
             <Link
               href="/cart"
@@ -446,7 +494,7 @@ export default function Navbar() {
                       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-soft-aqua text-brand-teal">
                         <UserRound size={16} strokeWidth={2.2} />
                       </span>
-                      <span className="max-w-[105px] truncate text-sm font-bold">
+                      <span className="hidden max-w-[90px] truncate text-sm font-bold xl:inline">
                         {currentUser.displayName?.split(' ')[0] || 'Account'}
                       </span>
                       <ChevronDown
@@ -530,18 +578,42 @@ export default function Navbar() {
         <div className="px-3.5 pb-2.5 sm:px-6 sm:pb-3 md:hidden">
           <form
             action="/products"
-            className="mx-auto flex max-w-7xl items-center rounded-full border border-border-subtle bg-page-bg py-1 pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_3px_rgba(15,118,110,0.1)]"
+            onSubmit={handleSearchSubmit}
+            className="mx-auto flex h-10 max-w-7xl items-center rounded-full border border-border-subtle bg-page-bg pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_3px_rgba(15,118,110,0.1)]"
           >
-            <Search size={16} className="shrink-0 text-brand-teal" />
+            <button
+              type="submit"
+              aria-label="Search products"
+              className="flex shrink-0 cursor-pointer items-center justify-center text-brand-teal"
+            >
+              <Search size={16} />
+            </button>
 
             <input
-              name="q"
+              name="search"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               aria-label="Search products"
               placeholder="Search fresh groceries..."
-              className="w-full min-w-0 bg-transparent pl-2 text-xs text-text-body outline-none placeholder:text-text-secondary sm:text-sm"
+              className="w-full min-w-0 bg-transparent px-2 text-xs text-text-body outline-none placeholder:text-text-secondary sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
+
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  if (pathname === '/products') {
+                    router.replace('/products', { scroll: false });
+                  }
+                }}
+                aria-label="Clear search"
+                className="mr-1 flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-secondary transition hover:bg-soft-aqua/60 hover:text-brand-teal"
+              >
+                <X size={13} />
+              </button>
+            )}
 
             <button
               type="submit"
@@ -635,7 +707,7 @@ export default function Navbar() {
                         aria-label="Sidebar primary links"
                         className="mt-2.5 flex flex-col gap-1.5"
                       >
-                        {navLinks.map((link) => {
+                        {visibleNavLinks.map((link) => {
                           const Icon = link.icon;
                           const active = isActive(link.href);
 
@@ -694,15 +766,6 @@ export default function Navbar() {
                             <span>{currentUser ? 'My Profile' : 'Login'}</span>
                           </Link>
                         )}
-
-                        <Link
-                          href="/wishlist"
-                          onClick={() => setSidebarOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
-                        >
-                          <Heart size={17} className="text-brand-teal" />
-                          <span>Saved Wishlist</span>
-                        </Link>
 
                         <Link
                           href="/orders"

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 
 import { getCartItems, replaceCartItems, type CartItem } from '@/lib/cart';
+import GlobalLoader from '@/components/ui/GlobalLoader';
 
 type Product = {
   id: string;
@@ -182,13 +183,11 @@ export default function ProductDetailsPage({
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-page-bg px-4 py-20">
-        <div className="mx-auto flex max-w-7xl justify-center">
-          <div className="flex items-center gap-3 text-text-secondary">
-            <RefreshCw className="h-5 w-5 animate-spin" />
-            <span>Loading product...</span>
-          </div>
-        </div>
+      <main className="min-h-screen bg-page-bg">
+        <GlobalLoader
+          variant="full"
+          message="Loading product details..."
+        />
       </main>
     );
   }
