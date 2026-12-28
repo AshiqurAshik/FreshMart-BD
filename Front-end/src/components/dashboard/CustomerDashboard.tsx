@@ -172,6 +172,17 @@ const ELIGIBLE_CANCELLATION_STATUSES: OrderStatus[] = [
 
 const SEEN_CANCEL_NOTIFICATIONS_KEY = 'fm_seen_cancel_notifications_v1';
 
+const CANCELLATION_REASONS = [
+  'Ordered by mistake',
+  'Delivery is taking too long',
+  'Changed my mind',
+  'Ordered the wrong product',
+  'Payment issue',
+  'Other',
+] as const;
+
+const OTHER_REASON_MAX_LENGTH = 500;
+
 const PROGRESS_STEPS: OrderStatus[] = [
   'pending',
   'confirmed',
@@ -292,6 +303,12 @@ export default function CustomerDashboard({
   const [cancelSubmittingId, setCancelSubmittingId] = useState<string | null>(
     null,
   );
+  const [cancelModalOrder, setCancelModalOrder] = useState<OrderRecord | null>(
+    null,
+  );
+  const [cancelSelectedReason, setCancelSelectedReason] = useState('');
+  const [cancelOtherReason, setCancelOtherReason] = useState('');
+  const [cancelFormError, setCancelFormError] = useState('');
 
   // Addresses state (PostgreSQL)
   const [addresses, setAddresses] = useState<AddressRecord[]>([]);
@@ -566,57 +583,62 @@ export default function CustomerDashboard({
     [refreshOrderCancellationStatus],
   );
 
-  const handleRequestCancellation = async (order: OrderRecord) => {
+  const handleRequestCancellation = (order: OrderRecord) => {
     if (cancelSubmittingId || !canRequestCancellation(order)) return;
+    setCancelSelectedReason('');
+    setCancelOtherReason('');
+    setCancelFormError('');
+    setCancelModalOrder(order);
+  };
 
-    const dialogResult = await Swal.fire({
-      title: 'Request Order Cancellation?',
-      html: `<p style="font-size:13px;color:#475569;margin-bottom:10px;">
-        Order <strong>${order.order_number}</strong> will be sent for admin review.
-        It will <strong>not</strong> be cancelled until an admin approves your request.
-      </p>`,
-      input: 'textarea',
-      inputLabel: 'Cancellation Reason (required)',
-      inputPlaceholder:
-        'Please tell us why you would like to cancel this order...',
-      inputAttributes: {
-        maxlength: '1000',
-        'aria-label': 'Cancellation reason',
-      },
-      icon: 'warning',
-      iconColor: '#d97706',
-      showCancelButton: true,
-      confirmButtonText: 'Submit Request',
-      cancelButtonText: 'Keep Order',
-      confirmButtonColor: '#dc2626',
-      cancelButtonColor: '#64748b',
-      reverseButtons: true,
-      customClass: {
-        popup: 'rounded-2xl border border-[#193F2D]/15 shadow-xl',
-        title: 'text-[#193F2D] font-black',
-        input: 'rounded-xl text-sm',
-        confirmButton: 'rounded-xl font-bold',
-        cancelButton: 'rounded-xl font-bold',
-      },
-      preConfirm: (value) => {
-        const trimmed = typeof value === 'string' ? value.trim() : '';
-        if (!trimmed) {
-          Swal.showValidationMessage('Please provide a cancellation reason.');
-          return false;
-        }
-        if (trimmed.length < 5) {
-          Swal.showValidationMessage(
-            'Reason must be at least 5 characters long.',
-          );
-          return false;
-        }
-        return trimmed;
-      },
-    });
+  const closeCancelModal = useCallback(() => {
+    if (cancelSubmittingId) return;
+    setCancelModalOrder(null);
+    setCancelSelectedReason('');
+    setCancelOtherReason('');
+    setCancelFormError('');
+  }, [cancelSubmittingId]);
 
-    if (!dialogResult.isConfirmed || !dialogResult.value) return;
+  useEffect(() => {
+    if (!cancelModalOrder) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !cancelSubmittingId) {
+        closeCancelModal();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [cancelModalOrder, cancelSubmittingId, closeCancelModal]);
 
-    const reason = String(dialogResult.value).trim();
+  const handleSubmitCancellationRequest = async (
+    event: FormEvent<HTMLFormElement>,
+  ) => {
+    event.preventDefault();
+    const order = cancelModalOrder;
+    if (!order || cancelSubmittingId || !canRequestCancellation(order)) return;
+
+    if (!cancelSelectedReason) {
+      setCancelFormError('Please select a cancellation reason.');
+      return;
+    }
+
+    let finalReason: string = cancelSelectedReason;
+    if (cancelSelectedReason === 'Other') {
+      const trimmedOther = cancelOtherReason.trim();
+      if (!trimmedOther) {
+        setCancelFormError('Please explain why you want to cancel.');
+        return;
+      }
+      if (trimmedOther.length > OTHER_REASON_MAX_LENGTH) {
+        setCancelFormError(
+          `Explanation cannot exceed ${OTHER_REASON_MAX_LENGTH} characters.`,
+        );
+        return;
+      }
+      finalReason = `Other: ${trimmedOther}`;
+    }
+
+    setCancelFormError('');
 
     try {
       setCancelSubmittingId(order.id);
@@ -626,7 +648,7 @@ export default function CustomerDashboard({
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ reason }),
+          body: JSON.stringify({ reason: finalReason }),
         },
       );
 
@@ -666,6 +688,10 @@ export default function CustomerDashboard({
           : prev,
       );
 
+      setCancelModalOrder(null);
+      setCancelSelectedReason('');
+      setCancelOtherReason('');
+
       notify.success(
         'Cancellation Pending Admin Approval. We will notify you once an admin reviews your request.',
         { title: 'Request Submitted', duration: 6000 },
@@ -689,6 +715,7 @@ export default function CustomerDashboard({
         err instanceof Error
           ? err.message
           : 'Unable to submit cancellation request.';
+      setCancelFormError(msg);
       notify.error(msg);
       await Swal.fire({
         icon: 'error',
@@ -2021,6 +2048,193 @@ export default function CustomerDashboard({
                 );
               })()}
             </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* ==================== CANCELLATION REQUEST MODAL ==================== */}
+      <AnimatePresence>
+        {cancelModalOrder && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={closeCancelModal}
+              className="fixed inset-0 bg-[#193F2D]/50 backdrop-blur-xs"
+            />
+            <motion.form
+              onSubmit={handleSubmitCancellationRequest}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cancel-modal-title"
+              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.97 }}
+              className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto overflow-x-hidden rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-[#193F2D]/10 pb-4">
+                <div className="min-w-0">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">
+                    <AlertCircle size={12} />
+                    Request Cancellation
+                  </span>
+                  <h2
+                    id="cancel-modal-title"
+                    className="mt-2 text-lg font-black leading-snug text-[#193F2D] sm:text-xl"
+                  >
+                    Why do you want to cancel this order?
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#475569]">
+                    Order{' '}
+                    <span className="font-bold text-[#193F2D]">
+                      {cancelModalOrder.order_number}
+                    </span>{' '}
+                    will be sent for admin review and will not be cancelled
+                    until approved.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={Boolean(cancelSubmittingId)}
+                  onClick={closeCancelModal}
+                  aria-label="Close cancellation request modal"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#193F2D]/15 text-[#193F2D] transition hover:bg-[#F5F8F2] disabled:opacity-50"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <fieldset
+                disabled={Boolean(cancelSubmittingId)}
+                className="mt-5 space-y-2.5"
+              >
+                <legend className="sr-only">
+                  Select a reason for cancelling this order
+                </legend>
+                {CANCELLATION_REASONS.map((reasonOption) => {
+                  const selected = cancelSelectedReason === reasonOption;
+                  return (
+                    <label
+                      key={reasonOption}
+                      className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
+                        selected
+                          ? 'border-[#245B3C] bg-[#F5F8F2] text-[#193F2D] ring-1 ring-[#245B3C]/30'
+                          : 'border-[#193F2D]/12 bg-white text-[#475569] hover:border-[#245B3C]/40 hover:bg-[#F5F8F2]/60'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="cancellation_reason"
+                        value={reasonOption}
+                        checked={selected}
+                        onChange={() => {
+                          setCancelSelectedReason(reasonOption);
+                          setCancelFormError('');
+                          if (reasonOption !== 'Other') {
+                            setCancelOtherReason('');
+                          }
+                        }}
+                        className="h-4 w-4 shrink-0 accent-[#245B3C]"
+                      />
+                      <span className="min-w-0 leading-snug">
+                        {reasonOption}
+                      </span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+
+              <AnimatePresence initial={false}>
+                {cancelSelectedReason === 'Other' && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-4">
+                      <label
+                        htmlFor="cancel-other-reason"
+                        className="mb-1.5 block text-xs font-bold text-[#193F2D]"
+                      >
+                        Explanation <span className="text-red-600">*</span>
+                      </label>
+                      <textarea
+                        id="cancel-other-reason"
+                        rows={4}
+                        maxLength={OTHER_REASON_MAX_LENGTH}
+                        disabled={Boolean(cancelSubmittingId)}
+                        value={cancelOtherReason}
+                        onChange={(e) => {
+                          setCancelOtherReason(e.target.value);
+                          if (cancelFormError) setCancelFormError('');
+                        }}
+                        placeholder="Please explain why you want to cancel..."
+                        className="w-full resize-none rounded-2xl border border-[#193F2D]/20 bg-[#F5F8F2] p-3.5 text-sm leading-relaxed text-[#193F2D] outline-none transition placeholder:text-[#829084] focus:border-[#245B3C] focus:bg-white focus:ring-2 focus:ring-[#A9D58D]/40 disabled:opacity-60"
+                      />
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-[#829084]">
+                          Required when &quot;Other&quot; is selected.
+                        </span>
+                        <span
+                          className={`font-semibold ${
+                            cancelOtherReason.length >= OTHER_REASON_MAX_LENGTH
+                              ? 'text-red-600'
+                              : 'text-[#829084]'
+                          }`}
+                        >
+                          {cancelOtherReason.length} / {OTHER_REASON_MAX_LENGTH}
+                        </span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {cancelFormError && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 [overflow-wrap:anywhere] [word-break:break-word]"
+                >
+                  {cancelFormError}
+                </p>
+              )}
+
+              <div className="mt-6 flex flex-col-reverse gap-2.5 border-t border-[#193F2D]/10 pt-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  disabled={Boolean(cancelSubmittingId)}
+                  onClick={closeCancelModal}
+                  className="cursor-pointer rounded-full border border-[#193F2D]/15 px-5 py-2.5 text-sm font-bold text-[#193F2D] transition hover:bg-[#F5F8F2] disabled:opacity-50"
+                >
+                  Keep Order
+                </button>
+                <button
+                  type="submit"
+                  disabled={
+                    Boolean(cancelSubmittingId) ||
+                    !cancelSelectedReason ||
+                    (cancelSelectedReason === 'Other' &&
+                      !cancelOtherReason.trim())
+                  }
+                  className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-red-600 px-6 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {cancelSubmittingId === cancelModalOrder.id ? (
+                    <>
+                      <Loader2 size={15} className="animate-spin" />
+                      Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <Ban size={15} />
+                      Submit Request
+                    </>
+                  )}
+                </button>
+              </div>
+            </motion.form>
           </div>
         )}
       </AnimatePresence>
