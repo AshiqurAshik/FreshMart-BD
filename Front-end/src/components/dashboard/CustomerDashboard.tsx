@@ -1680,7 +1680,7 @@ export default function CustomerDashboard({
               initial={{ opacity: 0, y: 18, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 14, scale: 0.97 }}
-              className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
+              className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
             >
               {(() => {
                 const status = normalizeStatus(selectedOrder.order_status);
@@ -1766,7 +1766,7 @@ export default function CustomerDashboard({
                     </div>
 
                     {/* Cancellation Request Status & Action */}
-                    <div className="mt-4 rounded-2xl border border-[#193F2D]/12 bg-white p-4">
+                    <div className="mt-4 min-w-0 rounded-2xl border border-[#193F2D]/12 bg-white p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#193F2D]">
                           <AlertCircle size={14} className="text-[#245B3C]" />
@@ -1783,11 +1783,11 @@ export default function CustomerDashboard({
 
                       {selectedOrder.cancellation_request?.status ===
                         'pending' && (
-                        <div className="mt-3 rounded-xl border border-[#D97706]/30 bg-[#FEF3C7]/60 p-3 text-xs text-[#92400E]">
+                        <div className="mt-3 min-w-0 rounded-xl border border-[#D97706]/30 bg-[#FEF3C7]/60 p-3 text-xs text-[#92400E]">
                           <p className="font-bold">
                             Cancellation Pending Admin Approval
                           </p>
-                          <p className="mt-1 leading-relaxed">
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
                             <span className="font-semibold">Your reason: </span>
                             {selectedOrder.cancellation_request.reason}
                           </p>
@@ -1804,12 +1804,12 @@ export default function CustomerDashboard({
 
                       {selectedOrder.cancellation_request?.status ===
                         'approved' && (
-                        <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                        <div className="mt-3 min-w-0 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                           <p className="font-bold">Cancelled</p>
                           <p className="mt-1 leading-relaxed">
                             Your cancellation request was approved by an admin.
                           </p>
-                          <p className="mt-1 leading-relaxed">
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
                             <span className="font-semibold">Your reason: </span>
                             {selectedOrder.cancellation_request.reason}
                           </p>
@@ -1826,18 +1826,18 @@ export default function CustomerDashboard({
 
                       {selectedOrder.cancellation_request?.status ===
                         'rejected' && (
-                        <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                        <div className="mt-3 min-w-0 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
                           <p className="font-bold">
                             Cancellation Request Rejected
                           </p>
-                          <p className="mt-1 leading-relaxed">
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] [word-break:break-word]">
                             <span className="font-semibold">
                               Rejection reason:{' '}
                             </span>
                             {selectedOrder.cancellation_request
                               .rejection_reason || 'No reason provided.'}
                           </p>
-                          <p className="mt-1 leading-relaxed opacity-90">
+                          <p className="mt-1 whitespace-pre-wrap leading-relaxed opacity-90 [overflow-wrap:anywhere] [word-break:break-word]">
                             <span className="font-semibold">Your reason: </span>
                             {selectedOrder.cancellation_request.reason}
                           </p>
@@ -2012,7 +2012,7 @@ export default function CustomerDashboard({
                     </div>
 
                     {selectedOrder.customer_note && (
-                      <p className="mt-4 rounded-xl bg-[#F5F8F2] p-3 text-xs text-[#475569]">
+                      <p className="mt-4 whitespace-pre-wrap rounded-xl bg-[#F5F8F2] p-3 text-xs text-[#475569] [overflow-wrap:anywhere] [word-break:break-word]">
                         <span className="font-bold text-[#193F2D]">Note: </span>
                         {selectedOrder.customer_note}
                       </p>

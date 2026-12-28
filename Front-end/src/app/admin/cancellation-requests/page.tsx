@@ -5,10 +5,18 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowLeft,
+  CalendarDays,
   CheckCircle2,
   Clock,
+  CreditCard,
+  Eye,
+  FileText,
+  Mail,
+  Package,
   RefreshCw,
   Search,
+  UserRound,
+  X,
   XCircle,
 } from "lucide-react";
 import Swal from "sweetalert2";
@@ -97,6 +105,8 @@ export default function AdminCancellationRequestsPage() {
     "all",
   );
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selectedRequest, setSelectedRequest] =
+    useState<CancellationRequestItem | null>(null);
 
   const fetchRequests = useCallback(async () => {
     try {
@@ -120,12 +130,15 @@ export default function AdminCancellationRequestsPage() {
         return;
       }
 
-      const list = Array.isArray(data)
+      const list: CancellationRequestItem[] = Array.isArray(data)
         ? data
         : Array.isArray(data?.data)
           ? data.data
           : [];
       setRequests(list);
+      setSelectedRequest((prev) =>
+        prev ? list.find((item) => item.id === prev.id) ?? null : null,
+      );
     } catch (err) {
       await showErrorAlert(
         "Request Failed",
@@ -139,6 +152,17 @@ export default function AdminCancellationRequestsPage() {
   useEffect(() => {
     fetchRequests();
   }, [fetchRequests]);
+
+  useEffect(() => {
+    if (!selectedRequest) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !busyId && !Swal.isVisible()) {
+        setSelectedRequest(null);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedRequest, busyId]);
 
   const counts = useMemo(
     () => ({
@@ -485,13 +509,12 @@ export default function AdminCancellationRequestsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1120px] text-left text-sm">
+              <table className="w-full min-w-[960px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500">
                   <tr>
                     <th className="px-5 py-4">Order</th>
                     <th className="px-5 py-4">Customer</th>
                     <th className="px-5 py-4">Order Date / Total</th>
-                    <th className="px-5 py-4">Cancellation Reason</th>
                     <th className="px-5 py-4">Request Date</th>
                     <th className="px-5 py-4">Order Status</th>
                     <th className="px-5 py-4">Request Status</th>
@@ -499,135 +522,381 @@ export default function AdminCancellationRequestsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredRequests.map((item) => {
-                    const isBusy = busyId === item.id;
-                    return (
-                      <tr key={item.id} className="align-top hover:bg-slate-50">
-                        <td className="px-5 py-4">
-                          <p className="font-bold text-slate-900">
-                            {item.order_number || item.order_id.slice(0, 8)}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-400">
-                            ID: {item.order_id.slice(0, 8)}...
-                          </p>
-                          {item.payment_method && (
-                            <p className="mt-1 text-xs text-slate-500">
-                              {item.payment_method} ({item.payment_status})
-                            </p>
-                          )}
-                        </td>
-
-                        <td className="px-5 py-4">
-                          <p className="font-semibold text-slate-800">
-                            {item.customer_name}
-                          </p>
-                          <p className="mt-1 break-all text-xs text-slate-500">
-                            {item.customer_email}
-                          </p>
-                        </td>
-
-                        <td className="px-5 py-4">
-                          <p className="font-bold text-slate-900">
-                            {money(item.total_amount)}
-                          </p>
+                  {filteredRequests.map((item) => (
+                    <tr key={item.id} className="align-middle hover:bg-slate-50">
+                      <td className="px-5 py-4">
+                        <p className="font-bold text-slate-900">
+                          {item.order_number || item.order_id.slice(0, 8)}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          ID: {item.order_id.slice(0, 8)}...
+                        </p>
+                        {item.payment_method && (
                           <p className="mt-1 text-xs text-slate-500">
-                            {formatDateTime(item.order_date)}
+                            {item.payment_method} ({item.payment_status})
                           </p>
-                        </td>
+                        )}
+                      </td>
 
-                        <td className="max-w-xs px-5 py-4">
-                          <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
-                            {item.reason}
-                          </p>
-                          {item.status === "rejected" &&
-                            item.rejection_reason && (
-                              <p className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">
-                                <span className="font-semibold">
-                                  Rejection reason:{" "}
-                                </span>
-                                {item.rejection_reason}
-                              </p>
-                            )}
-                          {item.status === "approved" && (
-                            <p className="mt-2 text-xs font-medium text-emerald-700">
-                              {item.stock_restored
-                                ? "Stock restored"
-                                : "Approved"}
-                            </p>
-                          )}
-                        </td>
+                      <td className="px-5 py-4">
+                        <p className="font-semibold text-slate-800">
+                          {item.customer_name}
+                        </p>
+                        <p className="mt-1 break-all text-xs text-slate-500">
+                          {item.customer_email}
+                        </p>
+                      </td>
 
-                        <td className="px-5 py-4 text-xs text-slate-600">
-                          {formatDateTime(item.created_at)}
-                          {item.reviewed_at && (
-                            <p className="mt-1 text-[11px] text-slate-400">
-                              Reviewed: {formatDateTime(item.reviewed_at)}
-                            </p>
-                          )}
-                        </td>
+                      <td className="px-5 py-4">
+                        <p className="font-bold text-slate-900">
+                          {money(item.total_amount)}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {formatDateTime(item.order_date)}
+                        </p>
+                      </td>
 
-                        <td className="px-5 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
-                              orderStatusStyle[
-                                item.current_order_status || ""
-                              ] || "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {formatOrderStatus(item.current_order_status)}
-                          </span>
+                      <td className="px-5 py-4 text-xs text-slate-600">
+                        {formatDateTime(item.created_at)}
+                        {item.reviewed_at && (
                           <p className="mt-1 text-[11px] text-slate-400">
-                            Prev: {formatOrderStatus(item.previous_order_status)}
+                            Reviewed: {formatDateTime(item.reviewed_at)}
                           </p>
-                        </td>
+                        )}
+                      </td>
 
-                        <td className="px-5 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusBadgeStyle[item.status]}`}
-                          >
-                            {item.status === "pending"
-                              ? "Pending"
-                              : item.status}
-                          </span>
-                        </td>
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
+                            orderStatusStyle[
+                              item.current_order_status || ""
+                            ] || "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {formatOrderStatus(item.current_order_status)}
+                        </span>
+                        <p className="mt-1 text-[11px] text-slate-400">
+                          Prev: {formatOrderStatus(item.previous_order_status)}
+                        </p>
+                      </td>
 
-                        <td className="px-5 py-4 text-right">
-                          {item.status === "pending" ? (
-                            <div className="flex flex-col items-end gap-2">
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleApprove(item)}
-                                className="inline-flex w-36 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
-                              >
-                                <CheckCircle2 size={14} />
-                                Approve Cancellation
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleReject(item)}
-                                className="inline-flex w-36 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
-                              >
-                                <XCircle size={14} />
-                                Reject Cancellation
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="text-xs text-slate-400">
-                              Decision recorded
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
+                      <td className="px-5 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${statusBadgeStyle[item.status]}`}
+                        >
+                          {item.status === "pending"
+                            ? "Pending"
+                            : item.status}
+                        </span>
+                      </td>
+
+                      <td className="px-5 py-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRequest(item)}
+                          className="inline-flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-100"
+                        >
+                          <Eye size={15} />
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           )}
         </div>
       </div>
+
+      {/* View Details Modal */}
+      {selectedRequest && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6"
+          onClick={() => !busyId && setSelectedRequest(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Cancellation request details for ${selectedRequest.order_number || selectedRequest.order_id}`}
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-slate-100 bg-white px-5 py-4 sm:px-6">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Cancellation Request Details
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Order{" "}
+                  {selectedRequest.order_number ||
+                    selectedRequest.order_id.slice(0, 8)}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busyId === selectedRequest.id}
+                onClick={() => setSelectedRequest(null)}
+                aria-label="Close cancellation request details"
+                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-6 p-5 sm:p-6">
+              {/* Order Information */}
+              <section>
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <Package size={16} className="text-teal-700" />
+                  Order Information
+                </h3>
+                <div className="grid gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs text-slate-400">Order ID</p>
+                    <p className="mt-0.5 text-sm font-bold text-slate-900">
+                      {selectedRequest.order_number ||
+                        selectedRequest.order_id.slice(0, 8)}
+                    </p>
+                    <p className="mt-0.5 break-all font-mono text-[11px] text-slate-400">
+                      {selectedRequest.order_id}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-400">Order Date</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+                      <CalendarDays size={14} className="text-slate-400" />
+                      {formatDateTime(selectedRequest.order_date)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-400">Order Total</p>
+                    <p className="mt-0.5 text-base font-bold text-teal-700">
+                      {money(selectedRequest.total_amount)}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs text-slate-400">Payment</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">
+                      <CreditCard size={14} className="text-slate-400" />
+                      <span>{selectedRequest.payment_method || "—"}</span>
+                      {selectedRequest.payment_status && (
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold capitalize text-slate-600 ring-1 ring-slate-200">
+                          {selectedRequest.payment_status}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <p className="text-xs text-slate-400">
+                      Current Order Status
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${
+                          orderStatusStyle[
+                            selectedRequest.current_order_status || ""
+                          ] || "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {formatOrderStatus(selectedRequest.current_order_status)}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        Previous status:{" "}
+                        <span className="font-semibold capitalize text-slate-700">
+                          {formatOrderStatus(
+                            selectedRequest.previous_order_status,
+                          )}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Customer Information */}
+              <section>
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <UserRound size={16} className="text-teal-700" />
+                  Customer Information
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3.5">
+                    <UserRound size={18} className="shrink-0 text-teal-700" />
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-400">Customer Name</p>
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {selectedRequest.customer_name}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3.5">
+                    <Mail size={18} className="shrink-0 text-teal-700" />
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-400">Customer Email</p>
+                      <p className="break-all text-sm font-semibold text-slate-900">
+                        {selectedRequest.customer_email || "—"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Cancellation Request Information */}
+              <section>
+                <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-800">
+                  <FileText size={16} className="text-teal-700" />
+                  Cancellation Request Information
+                </h3>
+                <div className="space-y-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs text-slate-400">Submitted On</p>
+                      <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                        {formatDateTime(selectedRequest.created_at)}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusBadgeStyle[selectedRequest.status]}`}
+                    >
+                      {selectedRequest.status === "pending"
+                        ? "Pending Approval"
+                        : selectedRequest.status}
+                    </span>
+                  </div>
+
+                  <div>
+                    <p className="mb-1.5 text-xs font-semibold text-slate-500">
+                      Full Cancellation Reason
+                    </p>
+                    <div className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-xl border border-slate-200 bg-white p-3.5 text-sm leading-relaxed text-slate-800">
+                      {selectedRequest.reason}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* Admin Actions (Pending) or Final Decision (Approved / Rejected) */}
+              {selectedRequest.status === "pending" ? (
+                <section className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    disabled={busyId === selectedRequest.id}
+                    onClick={() => handleReject(selectedRequest)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                  >
+                    <XCircle size={17} />
+                    Reject Cancellation
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === selectedRequest.id}
+                    onClick={() => handleApprove(selectedRequest)}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    <CheckCircle2 size={17} />
+                    Approve Cancellation
+                  </button>
+                </section>
+              ) : (
+                <section
+                  className={`rounded-xl border p-4 ${
+                    selectedRequest.status === "approved"
+                      ? "border-emerald-200 bg-emerald-50"
+                      : "border-red-200 bg-red-50"
+                  }`}
+                >
+                  <div className="flex items-start gap-3">
+                    {selectedRequest.status === "approved" ? (
+                      <CheckCircle2
+                        size={20}
+                        className="mt-0.5 shrink-0 text-emerald-700"
+                      />
+                    ) : (
+                      <XCircle
+                        size={20}
+                        className="mt-0.5 shrink-0 text-red-700"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1 space-y-1 text-sm">
+                      <p
+                        className={`font-bold ${
+                          selectedRequest.status === "approved"
+                            ? "text-emerald-900"
+                            : "text-red-900"
+                        }`}
+                      >
+                        Final Decision:{" "}
+                        {selectedRequest.status === "approved"
+                          ? "Approved"
+                          : "Rejected"}
+                      </p>
+                      <p
+                        className={`text-xs ${
+                          selectedRequest.status === "approved"
+                            ? "text-emerald-800"
+                            : "text-red-800"
+                        }`}
+                      >
+                        Decision date:{" "}
+                        {formatDateTime(selectedRequest.reviewed_at)}
+                      </p>
+                      {selectedRequest.reviewer && (
+                        <p
+                          className={`text-xs ${
+                            selectedRequest.status === "approved"
+                              ? "text-emerald-800"
+                              : "text-red-800"
+                          }`}
+                        >
+                          Reviewed by: {selectedRequest.reviewer.name} (
+                          {selectedRequest.reviewer.email})
+                        </p>
+                      )}
+                      {selectedRequest.status === "approved" && (
+                        <p className="text-xs font-medium text-emerald-800">
+                          {selectedRequest.stock_restored
+                            ? "Order cancelled and product stock restored."
+                            : "Order cancelled."}
+                        </p>
+                      )}
+                      {selectedRequest.status === "rejected" && (
+                        <>
+                          <p className="text-xs text-red-800">
+                            Order restored to{" "}
+                            <span className="font-semibold capitalize">
+                              {formatOrderStatus(
+                                selectedRequest.previous_order_status,
+                              )}
+                            </span>
+                            . Product stock was not modified.
+                          </p>
+                          {selectedRequest.rejection_reason && (
+                            <div className="mt-2 rounded-lg border border-red-200 bg-white/80 p-3 text-xs text-red-900">
+                              <span className="font-semibold">
+                                Rejection reason:{" "}
+                              </span>
+                              <span className="whitespace-pre-wrap break-words">
+                                {selectedRequest.rejection_reason}
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
