@@ -6,13 +6,16 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   ArrowRight,
+  CalendarDays,
   CheckCircle2,
+  ChefHat,
   ChevronLeft,
   ChevronRight,
   Clock,
   CreditCard,
   Eye,
   LayoutDashboard,
+  ListChecks,
   MapPin,
   Menu,
   Package,
@@ -30,8 +33,26 @@ import {
 import type { ServerSessionUser } from '@/lib/auth-server';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 import { notify } from '@/components/ui/ToastProvider';
+import {
+  fetchStoreProducts,
+  type GeneratedShoppingItem,
+  type StoreProduct,
+} from '@/lib/tiny-plates';
+import MealPlannerSection, {
+  type MealPlanMap,
+} from '@/components/dashboard/MealPlannerSection';
+import PantryCookSection from '@/components/dashboard/PantryCookSection';
+import ShoppingListsSection, {
+  type SavedShoppingList,
+} from '@/components/dashboard/ShoppingListsSection';
 
-type SectionId = 'overview' | 'orders' | 'addresses';
+type SectionId =
+  | 'overview'
+  | 'orders'
+  | 'addresses'
+  | 'meal-planner'
+  | 'pantry'
+  | 'shopping-lists';
 
 type OrderStatus =
   | 'pending'
@@ -212,6 +233,35 @@ export default function CustomerDashboard({
     useState<AddressFormValues>(EMPTY_ADDRESS_FORM);
   const [addressSaving, setAddressSaving] = useState(false);
   const [busyAddressId, setBusyAddressId] = useState<string | null>(null);
+
+  // Food & Meal Tools state (Tiny Plates + real FreshMart products)
+  const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
+  const [mealPlan, setMealPlan] = useState<MealPlanMap>({});
+  const [shoppingLists, setShoppingLists] = useState<SavedShoppingList[]>([]);
+
+  useEffect(() => {
+    fetchStoreProducts()
+      .then(setStoreProducts)
+      .catch(() => setStoreProducts([]));
+  }, []);
+
+  const handleCreateShoppingListFromPlan = (
+    title: string,
+    items: GeneratedShoppingItem[],
+  ) => {
+    const newList: SavedShoppingList = {
+      id: `list-${Date.now()}`,
+      name: title,
+      items: items.map((item, idx) => ({
+        id: `item-${Date.now()}-${idx}`,
+        name: item.name,
+        quantity: item.quantityText || '1',
+        completed: false,
+      })),
+    };
+    setShoppingLists((prev) => [newList, ...prev]);
+    setActiveSection('shopping-lists');
+  };
 
   const loadOrders = useCallback(async () => {
     try {
@@ -493,7 +543,7 @@ export default function CustomerDashboard({
     setMobileMenuOpen(false);
   };
 
-  const sidebarItems: Array<{
+  const accountItems: Array<{
     id: SectionId;
     label: string;
     icon: typeof LayoutDashboard;
@@ -502,6 +552,25 @@ export default function CustomerDashboard({
     { id: 'orders', label: 'My Orders', icon: Package },
     { id: 'addresses', label: 'My Addresses', icon: MapPin },
   ];
+
+  const mealToolItems: Array<{
+    id: SectionId;
+    label: string;
+    icon: typeof LayoutDashboard;
+  }> = [
+    { id: 'meal-planner', label: 'Meal Planner', icon: CalendarDays },
+    { id: 'pantry', label: 'Cook With What You Have', icon: ChefHat },
+    { id: 'shopping-lists', label: 'My Shopping Lists', icon: ListChecks },
+  ];
+
+  const sectionLabel: Record<SectionId, string> = {
+    overview: 'Overview',
+    orders: 'My Orders',
+    addresses: 'My Addresses',
+    'meal-planner': 'Meal Planner',
+    pantry: 'Cook With What You Have',
+    'shopping-lists': 'My Shopping Lists',
+  };
 
   const renderSidebarNav = () => (
     <div className="flex h-full flex-col">
@@ -515,38 +584,72 @@ export default function CustomerDashboard({
         <p className="truncate text-xs text-[#829084]">{user.email}</p>
       </div>
 
-      <nav aria-label="Dashboard navigation" className="flex flex-1 flex-col gap-1.5">
-        {sidebarItems.map((item) => {
-          const Icon = item.icon;
-          const active = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => switchSection(item.id)}
-              className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3 text-left text-sm font-bold transition ${
-                active
-                  ? 'bg-[#193F2D] text-white shadow-[0_10px_24px_rgba(25,63,45,0.2)]'
-                  : 'text-[#193F2D] hover:bg-[#F5F8F2] hover:text-[#245B3C]'
-              }`}
-            >
-              <Icon
-                size={18}
-                strokeWidth={2.2}
-                className={active ? 'text-[#A9D58D]' : 'text-[#245B3C]'}
-              />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+      <nav aria-label="Dashboard navigation" className="flex flex-1 flex-col gap-5">
+        <div className="flex flex-col gap-1.5">
+          <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#829084]">
+            My Account
+          </p>
+          {accountItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => switchSection(item.id)}
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold transition ${
+                  active
+                    ? 'bg-[#193F2D] text-white shadow-[0_10px_24px_rgba(25,63,45,0.2)]'
+                    : 'text-[#193F2D] hover:bg-[#F5F8F2] hover:text-[#245B3C]'
+                }`}
+              >
+                <Icon
+                  size={17}
+                  strokeWidth={2.2}
+                  className={active ? 'text-[#A9D58D]' : 'text-[#245B3C]'}
+                />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
 
-        <Link
-          href="/account"
-          className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-sm font-bold text-[#193F2D] transition hover:bg-[#F5F8F2] hover:text-[#245B3C]"
-        >
-          <UserRound size={18} strokeWidth={2.2} className="text-[#245B3C]" />
-          <span>My Profile</span>
-        </Link>
+          <Link
+            href="/account"
+            className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-bold text-[#193F2D] transition hover:bg-[#F5F8F2] hover:text-[#245B3C]"
+          >
+            <UserRound size={17} strokeWidth={2.2} className="text-[#245B3C]" />
+            <span>My Profile</span>
+          </Link>
+        </div>
+
+        <div className="flex flex-col gap-1.5 border-t border-[#193F2D]/10 pt-4">
+          <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#829084]">
+            Food & Meal Tools
+          </p>
+          {mealToolItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => switchSection(item.id)}
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold transition ${
+                  active
+                    ? 'bg-[#193F2D] text-white shadow-[0_10px_24px_rgba(25,63,45,0.2)]'
+                    : 'text-[#193F2D] hover:bg-[#F5F8F2] hover:text-[#245B3C]'
+                }`}
+              >
+                <Icon
+                  size={17}
+                  strokeWidth={2.2}
+                  className={active ? 'text-[#A9D58D]' : 'text-[#245B3C]'}
+                />
+                <span className="truncate">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       <div className="mt-6 border-t border-[#193F2D]/10 pt-5">
@@ -571,11 +674,7 @@ export default function CustomerDashboard({
               Customer Dashboard
             </p>
             <p className="truncate text-sm font-extrabold text-[#193F2D]">
-              {activeSection === 'overview'
-                ? 'Overview'
-                : activeSection === 'orders'
-                  ? 'My Orders'
-                  : 'My Addresses'}
+              {sectionLabel[activeSection]}
             </p>
           </div>
           <button
@@ -1186,6 +1285,28 @@ export default function CustomerDashboard({
                   </div>
                 )}
               </section>
+            )}
+
+            {/* ==================== FOOD & MEAL TOOLS ==================== */}
+            {activeSection === 'meal-planner' && (
+              <MealPlannerSection
+                plan={mealPlan}
+                onChangePlan={setMealPlan}
+                storeProducts={storeProducts}
+                onCreateShoppingListFromPlan={handleCreateShoppingListFromPlan}
+              />
+            )}
+
+            {activeSection === 'pantry' && (
+              <PantryCookSection storeProducts={storeProducts} />
+            )}
+
+            {activeSection === 'shopping-lists' && (
+              <ShoppingListsSection
+                lists={shoppingLists}
+                onChangeLists={setShoppingLists}
+                storeProducts={storeProducts}
+              />
             )}
           </div>
         </div>

@@ -26,6 +26,23 @@ export class AuthService {
 
     this.checkAccountStatus(user);
 
+    // Prevent unverified Firebase-linked accounts from obtaining a session via legacy /auth/login
+    if (user.firebase_uid) {
+      try {
+        const fbUser = await firebaseAdminAuth.getUser(user.firebase_uid);
+        if (!fbUser.emailVerified) {
+          throw new UnauthorizedException(
+            "Please verify your email before logging in. Check your inbox and click the verification link.",
+          );
+        }
+      } catch (err) {
+        if (err instanceof UnauthorizedException) throw err;
+        throw new UnauthorizedException(
+          "Please verify your email before logging in. Check your inbox and click the verification link.",
+        );
+      }
+    }
+
     const tokens = await this.signTokens(user);
 
     await this.userService.setCurrentRefreshToken(
@@ -73,6 +90,23 @@ export class AuthService {
     }
   }
 
+  // Check live Firebase Admin record when a freshly verified user's JWT claim lags behind.
+  private async isEmailVerifiedInFirebase(decodedToken: {
+    uid: string;
+    email_verified?: boolean;
+  }): Promise<boolean> {
+    if (decodedToken.email_verified === true) {
+      return true;
+    }
+
+    try {
+      const liveUser = await firebaseAdminAuth.getUser(decodedToken.uid);
+      return liveUser.emailVerified === true;
+    } catch {
+      return false;
+    }
+  }
+
   // FIND OR CREATE POSTGRESQL USER FROM FIREBASE
   private async syncFirebaseUser(
     decodedToken: {
@@ -94,6 +128,7 @@ export class AuthService {
     }
 
     const email = decodedToken.email.trim().toLowerCase();
+    const isVerified = await this.isEmailVerifiedInFirebase(decodedToken);
 
     // Check whether this Firebase UID is already linked.
     let user = await this.userService.findOneByFirebaseUid(decodedToken.uid);
@@ -104,9 +139,9 @@ export class AuthService {
 
       if (existingUser) {
         // Existing accounts can only be linked after email verification.
-        if (decodedToken.email_verified !== true) {
+        if (!isVerified) {
           throw new UnauthorizedException(
-            "Verify your Firebase email before linking your existing account",
+            "Please verify your email before logging in. Check your inbox and click the verification link.",
           );
         }
 
@@ -132,7 +167,15 @@ export class AuthService {
     // Verify account status.
     this.checkAccountStatus(user);
 
-    // Generate NestJS JWT tokens for Firebase users.
+    // Block unverified email accounts from receiving backend JWT session tokens.
+    // Google sign-in accounts already have email_verified === true.
+    if (!isVerified) {
+      throw new UnauthorizedException(
+        "Please verify your email before logging in. Check your inbox and click the verification link.",
+      );
+    }
+
+    // Generate NestJS JWT tokens for verified Firebase users.
     const tokens = await this.signTokens(user);
 
     // Persist refresh token in PostgreSQL.

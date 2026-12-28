@@ -17,7 +17,12 @@ import { Request, Response } from "express";
 
 import { AuthService } from "./auth.service";
 
-import { AuthDto, RefreshTokenDto, LogoutDto } from "./dto/auth.dto";
+import {
+  AuthDto,
+  FirebaseAuthDto,
+  RefreshTokenDto,
+  LogoutDto,
+} from "./dto/auth.dto";
 
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 
@@ -71,13 +76,10 @@ export class AuthController {
     @Body(
       new ValidationPipe({
         whitelist: true,
-        forbidNonWhitelisted: true,
+        forbidNonWhitelisted: false,
       }),
     )
-    body: {
-      name?: string;
-      phone?: string | null;
-    },
+    body: FirebaseAuthDto,
   ) {
     const idToken = this.extractFirebaseToken(authorization);
 

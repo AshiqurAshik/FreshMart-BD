@@ -1,15 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import {
   GoogleAuthProvider,
+  onAuthStateChanged,
+  reload,
+  sendEmailVerification,
   signInWithPopup,
   signInWithEmailAndPassword,
+  signOut,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { notify } from '@/components/ui/ToastProvider';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,15 +24,85 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [verifiedNoticeEmail, setVerifiedNoticeEmail] = useState<string | null>(null);
+  const [dismissedVerifiedNotice, setDismissedVerifiedNotice] = useState(false);
+
+  // Detect a user returning to /login after clicking the Firebase verification link.
+  // Relies strictly on Firebase's refreshed emailVerified state, never URL params.
+  useEffect(() => {
+    if (dismissedVerifiedNotice) return;
+
+    let active = true;
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!active || !fbUser) return;
+
+      const isPasswordUser = fbUser.providerData.some(
+        (p) => p.providerId === 'password',
+      );
+      if (!isPasswordUser) return;
+
+      try {
+        await reload(fbUser);
+        if (active && fbUser.emailVerified && fbUser.email) {
+          setVerifiedNoticeEmail(fbUser.email);
+        }
+      } catch {
+        // Ignore transient reload errors on page load.
+      }
+    });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [dismissedVerifiedNotice]);
+
+  const handleContinueToLogin = async () => {
+    const confirmedEmail = verifiedNoticeEmail;
+    setDismissedVerifiedNotice(true);
+    setVerifiedNoticeEmail(null);
+    if (confirmedEmail) {
+      setEmail(confirmedEmail);
+    }
+    // Ensure user logs in manually with their password (no auto-login after verification).
+    await signOut(auth).catch(() => null);
+  };
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
+
+  const getSafeRedirect = () => {
+    if (typeof window === 'undefined') return null;
+    const value = new URLSearchParams(window.location.search).get('redirect');
+    if (value && value.startsWith('/') && !value.startsWith('//')) {
+      return value;
+    }
+    return null;
+  };
 
   // ROLE-BASED REDIRECTION
   const redirectByRole = (role: string) => {
+    const intended = getSafeRedirect();
+    if (intended && role === 'customer') {
+      router.replace(intended);
+      router.refresh();
+      return;
+    }
+
     if (role === 'super_admin') {
       router.replace('/super_admin');
     } else if (role === 'admin') {
       router.replace('/admin');
     } else if (role === 'customer') {
-      router.replace('/');
+      router.replace(intended || '/');
     } else {
       setError('Your account has an unrecognized role.');
       return;
@@ -41,18 +116,32 @@ export default function LoginPage() {
     event.preventDefault();
 
     setError('');
+    setNeedsVerification(false);
     setLoading(true);
 
     try {
       // STEP 1: Firebase email/password authentication
       const result = await signInWithEmailAndPassword(auth, email, password);
 
-      // STEP 2: Get Firebase ID token
-      const idToken = await result.user.getIdToken();
+      // Refresh Firebase user state so newly clicked verification links are reflected immediately
+      await reload(result.user);
 
-      // STEP 3: Send token to NestJS
+      if (!result.user.emailVerified) {
+        await signOut(auth).catch(() => null);
+        setNeedsVerification(true);
+        setError(
+          'Your email is not verified yet. Please check your inbox and click the verification link before logging in.',
+        );
+        return;
+      }
+
+      // STEP 2: Force-refresh Firebase ID token so email_verified=true reaches NestJS
+      const idToken = await result.user.getIdToken(true);
+
+      // STEP 3: Send token to NestJS (with credentials so HTTP-only cookies persist)
       const response = await fetch('/api/auth/firebase', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
@@ -64,6 +153,14 @@ export default function LoginPage() {
 
       // STEP 4: Handle backend response
       if (!response.ok) {
+        if (response.status === 401 && /verify your email/i.test(data.message || '')) {
+          await signOut(auth).catch(() => null);
+          setNeedsVerification(true);
+          setError(
+            'Your email is not verified yet. Please check your inbox and click the verification link before logging in.',
+          );
+          return;
+        }
         setError(data.message || 'Unable to sign in. Please try again.');
         return;
       }
@@ -108,6 +205,39 @@ export default function LoginPage() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  // RESEND VERIFICATION EMAIL (signs out immediately so no unverified session remains)
+  const handleResendVerification = async () => {
+    if (resending || resendCooldown > 0 || !email || !password) return;
+
+    try {
+      setResending(true);
+      const result = await signInWithEmailAndPassword(auth, email, password);
+      await reload(result.user);
+
+      if (result.user.emailVerified) {
+        notify.success('Your email is already verified! Click Sign in to continue.');
+        setNeedsVerification(false);
+        setError('');
+        return;
+      }
+
+      await sendEmailVerification(result.user);
+      await signOut(auth).catch(() => null);
+      setResendCooldown(60);
+      notify.success('Verification email resent! Please check your inbox and spam folder.');
+    } catch (err: unknown) {
+      await signOut(auth).catch(() => null);
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/too-many-requests') {
+        notify.warning('Too many requests. Please wait a minute before trying again.');
+      } else {
+        notify.error('Unable to resend verification email. Check your email and password.');
+      }
+    } finally {
+      setResending(false);
     }
   };
 
@@ -238,6 +368,37 @@ export default function LoginPage() {
               </span>
             </Link>
 
+            {/* Verification Success Screen (shown only when Firebase confirms emailVerified === true) */}
+            {verifiedNoticeEmail ? (
+              <div className="rounded-3xl border border-border-subtle bg-card-surface p-7 text-center shadow-sm">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-soft-aqua text-brand-teal">
+                  <CheckCircle2 size={34} strokeWidth={2.2} />
+                </div>
+
+                <h2 className="mt-5 text-2xl font-black tracking-tight text-text-heading">
+                  Email Verified Successfully!
+                </h2>
+
+                <p className="mt-3 text-sm leading-6 text-text-secondary">
+                  Your email address{' '}
+                  <span className="font-bold text-text-heading">
+                    {verifiedNoticeEmail}
+                  </span>{' '}
+                  has been verified. You can now log in to your FreshMart
+                  account.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={handleContinueToLogin}
+                  className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-teal text-sm font-bold text-white shadow-lg shadow-[0_10px_24px_var(--shadow-teal)] transition hover:bg-brand-teal-hover"
+                >
+                  Continue to Login
+                  <ArrowRight size={17} />
+                </button>
+              </div>
+            ) : (
+              <>
             {/* Heading */}
             <div className="mb-8">
               <p className="mb-2 text-sm font-bold uppercase tracking-[0.2em] text-brand-teal">
@@ -332,9 +493,27 @@ export default function LoginPage() {
 
               {/* Error Message */}
               {error && (
-                <p role="alert" className="text-sm text-red-600">
-                  {error}
-                </p>
+                <div role="alert" className="space-y-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+                  <p>{error}</p>
+                  {needsVerification && (
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={resending || resendCooldown > 0}
+                      className="inline-flex cursor-pointer items-center gap-1.5 font-bold text-brand-teal underline underline-offset-2 transition hover:text-brand-teal-hover disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <RefreshCw
+                        size={14}
+                        className={resending ? 'animate-spin' : ''}
+                      />
+                      {resending
+                        ? 'Sending...'
+                        : resendCooldown > 0
+                          ? `Resend Verification Email (${resendCooldown}s)`
+                          : 'Resend Verification Email'}
+                    </button>
+                  )}
+                </div>
               )}
 
               {/* Sign In */}
@@ -409,6 +588,8 @@ export default function LoginPage() {
               </span>
               <div className="h-px flex-1 bg-border-subtle" />
             </div>
+              </>
+            )}
           </div>
         </section>
       </div>
