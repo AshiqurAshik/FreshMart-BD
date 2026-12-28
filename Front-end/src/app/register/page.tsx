@@ -82,26 +82,34 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      // 1. Create Firebase account
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        formData.email,
-        formData.password,
-      );
+      const normalizedEmail = formData.email.trim().toLowerCase();
+      let firebaseUser =
+        auth.currentUser &&
+        auth.currentUser.email?.trim().toLowerCase() === normalizedEmail
+          ? auth.currentUser
+          : null;
 
-      const firebaseUser = userCredential.user;
+      // 1. Create Firebase account only if not already created during a previous partial attempt
+      if (!firebaseUser) {
+        const userCredential = await createUserWithEmailAndPassword(
+          auth,
+          normalizedEmail,
+          formData.password,
+        );
+        firebaseUser = userCredential.user;
 
-      // 2. Set user's display name
-      await updateProfile(firebaseUser, {
-        displayName: formData.firstName,
-      });
+        // 2. Set user's display name
+        await updateProfile(firebaseUser, {
+          displayName: formData.firstName.trim(),
+        });
 
-      // 3. Automatically send Firebase email verification (email/password signup only)
-      await sendEmailVerification(firebaseUser);
+        // 3. Automatically send Firebase email verification (email/password signup only)
+        await sendEmailVerification(firebaseUser);
+      }
 
-      // 4. Get Firebase ID token and register the PostgreSQL user record.
-      // The backend intentionally does not issue JWT session cookies until email is verified.
-      const idToken = await firebaseUser.getIdToken();
+      // 4. Get fresh Firebase ID token and register/sync the PostgreSQL user record.
+      // Backend intentionally returns 401 (no cookies/session) until the email is verified.
+      const idToken = await firebaseUser.getIdToken(true);
 
       const response = await fetch('/api/auth/firebase', {
         method: 'POST',
@@ -110,8 +118,8 @@ export default function RegisterPage() {
           Authorization: `Bearer ${idToken}`,
         },
         body: JSON.stringify({
-          name: formData.firstName,
-          phone: formData.phone,
+          name: formData.firstName.trim(),
+          phone: formData.phone.trim(),
         }),
       });
 
@@ -120,12 +128,12 @@ export default function RegisterPage() {
         const result = await response.json().catch(() => ({}));
         throw new Error(
           result.message ||
-            'Your Firebase account was created and verification email was sent, but syncing with FreshMart failed. Please verify your email and sign in once the server is available.',
+            'Your Firebase account was created and verification email was sent, but syncing with FreshMart failed. Click Create account again to retry syncing.',
         );
       }
 
       // 5. Show verification confirmation screen with resend cooldown
-      setRegisteredEmail(formData.email.trim());
+      setRegisteredEmail(normalizedEmail);
       setVerificationSent(true);
       setResendCooldown(60);
       notify.success('Verification email sent! Please check your inbox.');

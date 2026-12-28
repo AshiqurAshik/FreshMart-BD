@@ -33,20 +33,52 @@ export async function POST(request: NextRequest) {
       payloadToSend.phone = body.phone.trim();
     }
 
-    const apiResponse = await fetch(`${getApiBaseUrl()}/auth/firebase`, {
-      method: 'POST',
-      headers: {
-        Authorization: authorization,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(payloadToSend),
-      cache: 'no-store',
-    });
+    let apiBaseUrl: string;
+    try {
+      apiBaseUrl = getApiBaseUrl();
+    } catch {
+      return NextResponse.json(
+        { message: 'Authentication server URL is not configured.' },
+        { status: 500 },
+      );
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    let apiResponse: Response;
+    try {
+      apiResponse = await fetch(`${apiBaseUrl}/auth/firebase`, {
+        method: 'POST',
+        headers: {
+          Authorization: authorization,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payloadToSend),
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+    } catch (fetchError) {
+      const isTimeout =
+        fetchError instanceof Error && fetchError.name === 'AbortError';
+      console.error(
+        `Firebase auth upstream ${isTimeout ? 'timeout' : 'connection error'}:`,
+        fetchError,
+      );
+      return NextResponse.json(
+        {
+          message: isTimeout
+            ? 'The authentication server took too long to respond. Please try again.'
+            : 'Unable to connect to the authentication server. Please ensure the backend server is running and try again.',
+        },
+        { status: isTimeout ? 504 : 503 },
+      );
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     const payload = await readJson(apiResponse);
-
-    console.log(`[AUTH-DIAG] /api/auth/firebase called host=${request.headers.get("host")} origin=${request.headers.get("origin")} apiStatus=${apiResponse.status}`);
 
     if (!apiResponse.ok) {
       return NextResponse.json(
@@ -58,8 +90,6 @@ export async function POST(request: NextRequest) {
     }
 
     const parsedSession = authSessionSchema.safeParse(payload);
-
-    console.log(`[AUTH-DIAG] /api/auth/firebase sessionValid=${parsedSession.success} hasAccess=${Boolean(parsedSession.success && parsedSession.data.access_token)} hasRefresh=${Boolean(parsedSession.success && parsedSession.data.refresh_token)} role=${parsedSession.success ? parsedSession.data.user.role : "none"}`);
 
     if (!parsedSession.success) {
       console.error(
@@ -82,15 +112,13 @@ export async function POST(request: NextRequest) {
 
     setSessionCookies(response, parsedSession.data);
 
-    console.log(`[AUTH-DIAG] /api/auth/firebase setCookieCount=${response.headers.getSetCookie().length} cookieNames=${response.headers.getSetCookie().map((c) => c.split("=")[0]).join(",")}`);
-
     return response;
   } catch (error) {
     console.error('Firebase authentication API error:', error);
 
     return NextResponse.json(
       {
-        message: 'Unable to connect to the authentication server.',
+        message: 'Unexpected error during authentication. Please try again.',
       },
       { status: 500 },
     );
