@@ -67,7 +67,7 @@ export class CartsService {
         user: { id: userId } as User,
         product,
         product_name: product.name,
-        image_url: product.image_url,
+        image_url: product.image_url ?? undefined,
         brand: product.brand,
         price: product.price,
         quantity: dto.quantity,

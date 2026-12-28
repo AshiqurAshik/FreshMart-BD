@@ -36,7 +36,10 @@ export class Product {
     description?: string;
 
     @Column({ type: "text", nullable: true })
-    image_url?: string;
+    image_url?: string | null;
+
+    @Column({ type: "varchar", nullable: true })
+    secondary_img_url?: string | null;
 
     @Column({ type: "numeric", precision: 10, scale: 2 })
     price!: number;

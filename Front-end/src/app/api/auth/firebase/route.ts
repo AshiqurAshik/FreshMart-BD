@@ -38,6 +38,8 @@ export async function POST(request: NextRequest) {
 
     const payload = await readJson(apiResponse);
 
+    console.log(`[AUTH-DIAG] /api/auth/firebase called host=${request.headers.get("host")} origin=${request.headers.get("origin")} apiStatus=${apiResponse.status}`);
+
     if (!apiResponse.ok) {
       return NextResponse.json(
         {
@@ -48,6 +50,8 @@ export async function POST(request: NextRequest) {
     }
 
     const parsedSession = authSessionSchema.safeParse(payload);
+
+    console.log(`[AUTH-DIAG] /api/auth/firebase sessionValid=${parsedSession.success} hasAccess=${Boolean(parsedSession.success && parsedSession.data.access_token)} hasRefresh=${Boolean(parsedSession.success && parsedSession.data.refresh_token)} role=${parsedSession.success ? parsedSession.data.user.role : "none"}`);
 
     if (!parsedSession.success) {
       console.error(
@@ -69,6 +73,8 @@ export async function POST(request: NextRequest) {
     });
 
     setSessionCookies(response, parsedSession.data);
+
+    console.log(`[AUTH-DIAG] /api/auth/firebase setCookieCount=${response.headers.getSetCookie().length} cookieNames=${response.headers.getSetCookie().map((c) => c.split("=")[0]).join(",")}`);
 
     return response;
   } catch (error) {

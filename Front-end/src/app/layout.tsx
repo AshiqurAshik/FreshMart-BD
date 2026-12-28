@@ -1,9 +1,7 @@
 
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import "./globals.css";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
+import RouteShell from "./admin/RouteShell";
 
 export const metadata: Metadata = {
   title: "FreshMart BD | Fresh groceries, delivered",
@@ -19,13 +17,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-page-bg text-text-body antialiased">
-        <Suspense fallback={null}>
-          <Navbar />
-        </Suspense>
-
-        {children}
-
-        <Footer />
+        <RouteShell>{children}</RouteShell>
       </body>
     </html>
   );

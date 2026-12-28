@@ -9,9 +9,14 @@ import { ProductService } from "./products.service";
 
 import { UserModule } from "../user/user.module";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
+import { UploadsModule } from "../uploads/uploads.module";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, Category]), UserModule],
+  imports: [
+    TypeOrmModule.forFeature([Product, Category]),
+    UserModule,
+    UploadsModule,
+  ],
 
   controllers: [ProductController],
 

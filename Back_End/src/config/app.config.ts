@@ -29,6 +29,7 @@ export const envSchema = z
     MAILER_USER: z.string().default(""),
     MAILER_PASSWORD: z.string().default(""),
     MAILER_FROM: z.string().default("noreply@freshmartbd.com"),
+    IMGBB_API_KEY: z.string().optional(),
     BULB_REWARD_INTERVAL_SECOND: z.coerce.number().default(7 * 86400),
     BLOCK_QUERY_INTERVAL: z.coerce.number().default(10000),
     LONG_BREAK_THRESHOLD_IN_SECONDS: z.coerce.number().default(18 * 60 * 60), // 18Hours

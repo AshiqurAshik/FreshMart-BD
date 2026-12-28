@@ -44,6 +44,16 @@ export class UserController {
         return this.userService.getUser(req.user.user_id, shouldInclude);
     }
 
+    // UPDATE OWN PROFILE (ANY AUTHENTICATED USER - ONLY NAME, EMAIL, PHONE)
+    @UseGuards(JwtAuthGuard)
+    @Patch("me")
+    updateMyProfile(
+        @Req() req: any,
+        @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: UpdateUserDto
+    ) {
+        return this.userService.updateUser(req.user.user_id, data);
+    }
+
     // CREATE USER (PUBLIC REGISTRATION - FORCES CUSTOMER ROLE)
     @Post()
     createUser(@Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: CreateUserDto) {

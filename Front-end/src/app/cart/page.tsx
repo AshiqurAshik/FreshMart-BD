@@ -584,7 +584,7 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={handleCheckout}
-                      disabled={cartMode === 'loading' || items.length === 0}
+                      disabled={items.length === 0}
                       className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-teal py-4 font-semibold text-white transition hover:bg-brand-teal-hover disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       Proceed to Checkout

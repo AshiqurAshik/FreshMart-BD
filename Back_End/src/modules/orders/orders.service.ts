@@ -80,7 +80,7 @@ export class OrdersService {
           product_id: product.id,
           name: product.name,
           brand: product.brand,
-          image_url: product.image_url,
+          image_url: product.image_url ?? undefined,
           price,
           quantity: item.quantity,
           unit: product.unit,

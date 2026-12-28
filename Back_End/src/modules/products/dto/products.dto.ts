@@ -1,89 +1,116 @@
+import { Type } from "class-transformer";
 import {
-    IsString,
-    IsNotEmpty,
-    IsOptional,
-    IsNumber,
-    IsInt,
-    IsUrl,
-    IsUUID,
-    Min,
-    MaxLength,
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsInt,
+  IsUUID,
+  Min,
+  MaxLength,
 } from "class-validator";
+import { IsValidProductImageUrl } from "../../../common/validators/image-url.validator";
 
 export class CreateProductDto {
-    @IsString()
-    @IsNotEmpty()
-    @MaxLength(200)
-    name!: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name!: string;
 
-    @IsUUID()
-    @IsNotEmpty()
-    category_id!: string;
+  @IsUUID()
+  @IsNotEmpty()
+  category_id!: string;
 
-    @IsOptional()
-    @IsString()
-    @MaxLength(100)
-    brand?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  brand?: string;
 
-    @IsOptional()
-    @IsString()
-    description?: string;
+  @IsOptional()
+  @IsString()
+  description?: string;
 
-    @IsOptional()
-    @IsUrl()
-    image_url?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @IsValidProductImageUrl()
+  image_url?: string | null;
 
-    @IsNumber()
-    @Min(0)
-    price!: number;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @IsValidProductImageUrl({
+    message:
+      "secondary_img_url must be a safe /images/products/<filename> path or a valid http(s) URL (Base64 and Blob URLs are not allowed).",
+  })
+  secondary_img_url?: string | null;
 
-    @IsInt()
-    @Min(0)
-    stock!: number;
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  price!: number;
 
-    @IsString()
-    @IsNotEmpty()
-    @MaxLength(30)
-    unit!: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  stock!: number;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  unit!: string;
 }
 
 export class UpdateProductDto {
-    @IsOptional()
-    @IsString()
-    @IsNotEmpty()
-    @MaxLength(200)
-    name?: string;
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  name?: string;
 
-    @IsOptional()
-    @IsUUID()
-    category_id?: string;
+  @IsOptional()
+  @IsUUID()
+  category_id?: string;
 
-    @IsOptional()
-    @IsString()
-    @MaxLength(100)
-    brand?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  brand?: string;
 
-    @IsOptional()
-    @IsString()
-    description?: string;
+  @IsOptional()
+  @IsString()
+  description?: string;
 
-    @IsOptional()
-    @IsUrl()
-    image_url?: string;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @IsValidProductImageUrl()
+  image_url?: string | null;
 
-    @IsOptional()
-    @IsNumber()
-    @Min(0)
-    price?: number;
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  @IsValidProductImageUrl({
+    message:
+      "secondary_img_url must be a safe /images/products/<filename> path or a valid http(s) URL (Base64 and Blob URLs are not allowed).",
+  })
+  secondary_img_url?: string | null;
 
-    @IsOptional()
-    @IsInt()
-    @Min(0)
-    stock?: number;
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  price?: number;
 
-    @IsOptional()
-    @IsString()
-    @IsNotEmpty()
-    @MaxLength(30)
-    unit?: string;
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  stock?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  unit?: string;
 }
