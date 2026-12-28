@@ -47,43 +47,13 @@ const announcements = [
   'Free delivery on orders over ৳1,000 across Dhaka!',
 ];
 
-function FreshMartLogoMark() {
+function FreshMartLogoMark({ className = 'h-10 w-10 sm:h-12 sm:w-12' }: { className?: string }) {
   return (
-    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-text-heading via-brand-teal-hover to-brand-teal text-white shadow-[0_8px_20px_var(--shadow-teal)] ring-1 ring-inset ring-white/25 transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:shadow-[0_12px_26px_var(--shadow-aqua)] sm:h-11 sm:w-11 sm:rounded-2xl">
-      <svg
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-5 w-5 sm:h-6 sm:w-6"
-        aria-hidden="true"
-      >
-        <path
-          d="M5.5 16.5C5.5 22.8513 10.201 27.5 16 27.5C21.799 27.5 26.5 22.8513 26.5 16.5H5.5Z"
-          fill="white"
-          fillOpacity="0.18"
-          stroke="white"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M16 16.5C16 10.8 19.6 6.2 25 5.5C25 11.4 21.4 16.5 16 16.5Z"
-          fill="#164E63"
-          stroke="#CCFBF1"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M16.5 16C18.8 13.4 21 10.8 23.8 7.5"
-          stroke="#00BFA6"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        <path
-          d="M10.5 7.5C10.5 7.5 7.5 10.8 7.5 12.8C7.5 14.4569 8.84315 15.8 10.5 15.8C12.1569 15.8 13.5 14.4569 13.5 12.8C13.5 10.8 10.5 7.5 10.5 7.5Z"
-          fill="#00BFA6"
-        />
-      </svg>
-    </span>
+    <img
+      src="/images/freshmart-logo.png"
+      alt="FreshMart BD"
+      className={`${className} shrink-0 object-contain transition-transform duration-300 ease-out group-hover:scale-105`}
+    />
   );
 }
 
@@ -344,24 +314,13 @@ export default function Navbar() {
           {/* Logo */}
           <Link
             href="/"
-            aria-label="FreshMart BD Home"
-            className="group flex min-w-0 shrink-0 items-center gap-2 sm:gap-3"
+            aria-label="FreshMartBD Home"
+            className="group flex shrink-0 items-center gap-2 sm:gap-2.5"
           >
             <FreshMartLogoMark />
-
-            <span className="flex flex-col">
-              <span className="flex items-center gap-1 leading-none sm:gap-1.5">
-                <span className="text-lg font-black tracking-tight text-text-heading sm:text-[21px]">
-                  FreshMart
-                </span>
-                <span className="rounded bg-soft-aqua px-1 py-0.5 text-[9px] font-black uppercase tracking-wider text-brand-teal ring-1 ring-border-subtle transition-colors duration-200 group-hover:bg-brand-teal group-hover:text-white group-hover:ring-brand-teal sm:rounded-md sm:px-1.5 sm:text-[10px] sm:tracking-widest">
-                  BD
-                </span>
-              </span>
-
-              <span className="mt-0.5 hidden text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal xl:mt-1 xl:block">
-                Freshness Delivered
-              </span>
+            <span className="hidden text-lg font-black tracking-tight sm:inline sm:text-[21px]">
+              <span className="text-[#193F2D]">FreshMart</span>
+              <span className="text-[#3E9A54]">BD</span>
             </span>
           </Link>
 
@@ -664,24 +623,14 @@ export default function Navbar() {
                   <div className="flex items-center justify-between border-b border-border-subtle bg-page-bg px-5 py-4">
                     <Link
                       href="/"
+                      aria-label="FreshMartBD Home"
                       onClick={() => setSidebarOpen(false)}
-                      className="group flex items-center gap-2.5"
+                      className="group flex items-center gap-2"
                     >
-                      <FreshMartLogoMark />
-
-                      <span className="flex flex-col">
-                        <span className="flex items-center gap-1.5 leading-none">
-                          <span className="text-lg font-black tracking-tight text-text-heading">
-                            FreshMart
-                          </span>
-                          <span className="rounded bg-soft-aqua px-1.5 py-0.5 text-[9px] font-black uppercase tracking-widest text-brand-teal ring-1 ring-border-subtle">
-                            BD
-                          </span>
-                        </span>
-
-                        <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.2em] text-brand-teal">
-                          Freshness Delivered
-                        </span>
+                      <FreshMartLogoMark className="h-10 w-10" />
+                      <span className="text-lg font-black tracking-tight">
+                        <span className="text-[#193F2D]">FreshMart</span>
+                        <span className="text-[#3E9A54]">BD</span>
                       </span>
                     </Link>
 

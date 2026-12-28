@@ -45,6 +45,17 @@ export default function SuperAdminDashboard({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Welcome Banner */}
         <section className="rounded-3xl border border-[#193F2D]/15 bg-[#193F2D] p-6 text-white shadow-[0_16px_38px_rgba(25,63,45,0.2)] sm:p-8">
+          <div className="mb-5 flex items-center gap-2.5">
+            <img
+              src="/images/freshmart-logo.png"
+              alt="FreshMartBD"
+              className="h-11 w-11 object-contain"
+            />
+            <span className="text-xl font-black tracking-tight">
+              <span className="text-white">FreshMart</span>
+              <span className="text-[#A9D58D]">BD</span>
+            </span>
+          </div>
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#A9D58D]/25 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A9D58D]">

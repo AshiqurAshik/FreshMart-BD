@@ -23,82 +23,6 @@ const particles = [
   { top: '66%', left: '64%', size: 5, delay: 0.3, duration: 4.1 },
 ];
 
-function BotanicalLeafEmblem({
-  size,
-  prefersReduced,
-}: {
-  size: number;
-  prefersReduced: boolean | null;
-}) {
-  return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      width={size}
-      height={size}
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient
-          id="fm-living-leaf-grad"
-          x1="14"
-          y1="52"
-          x2="52"
-          y2="10"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#193F2D" />
-          <stop offset="55%" stopColor="#245B3C" />
-          <stop offset="100%" stopColor="#A9D58D" />
-        </linearGradient>
-        <linearGradient
-          id="fm-living-leaf-highlight"
-          x1="20"
-          y1="44"
-          x2="48"
-          y2="16"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#A9D58D" stopOpacity="0.1" />
-          <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#A9D58D" stopOpacity="0.2" />
-        </linearGradient>
-      </defs>
-
-      {/* Main botanical leaf silhouette */}
-      <path
-        d="M16 49C16 26 30 12 52 12C52 34 38 49 16 49Z"
-        fill="url(#fm-living-leaf-grad)"
-      />
-      {/* Secondary sculpted leaf accent */}
-      <path
-        d="M16 49C19 36 27 25 40 19C34 32 25 42 16 49Z"
-        fill="url(#fm-living-leaf-highlight)"
-      />
-      {/* Central midrib vein */}
-      <motion.path
-        d="M13 52C20 44 33 31 48 16"
-        stroke="#FFFFFF"
-        strokeOpacity="0.85"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        initial={prefersReduced ? false : { pathLength: 0.2, opacity: 0.5 }}
-        animate={{ pathLength: 1, opacity: [0.65, 1, 0.65] }}
-        transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      {/* Delicate lateral veins */}
-      <path
-        d="M27 38L24 30M34 31L31 24M33 32L41 34M26 39L33 41"
-        stroke="#A9D58D"
-        strokeOpacity="0.7"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 export default function GlobalLoader({
   variant = 'full',
   message = 'Preparing fresh essentials...',
@@ -145,14 +69,14 @@ export default function GlobalLoader({
             <circle cx="34" cy="18" r="2.2" fill="#193F2D" />
           </motion.svg>
 
-          {/* Compact floating botanical leaf */}
-          <motion.span
-            animate={prefersReduced ? undefined : { scale: [1, 1.08, 1] }}
+          {/* Compact official FreshMart BD logo */}
+          <motion.img
+            src="/images/freshmart-logo.png"
+            alt="FreshMart BD"
+            animate={prefersReduced ? undefined : { scale: [1, 1.06, 1] }}
             transition={{ duration: 1.9, repeat: Infinity, ease: 'easeInOut' }}
-            className="relative flex items-center justify-center"
-          >
-            <BotanicalLeafEmblem size={18} prefersReduced={prefersReduced} />
-          </motion.span>
+            className="relative h-5 w-5 object-contain"
+          />
         </span>
 
         <span className="text-sm font-semibold tracking-tight text-[#193F2D]">
@@ -284,33 +208,33 @@ export default function GlobalLoader({
             />
           )}
 
-          <div className="relative z-10">
-            <BotanicalLeafEmblem size={54} prefersReduced={prefersReduced} />
+          <div className="relative z-10 p-2">
+            <img
+              src="/images/freshmart-logo.png"
+              alt="FreshMart BD"
+              className="h-16 w-16 object-contain"
+            />
           </div>
         </motion.div>
       </div>
 
-      {/* Elegant logo & text reveal */}
+      {/* FreshMartBD brand & status text reveal */}
       <motion.div
         initial={prefersReduced ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.55, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
         className="relative z-10 mt-6 text-center"
       >
-        <div className="inline-flex items-center gap-2">
-          <span className="text-2xl font-black tracking-tight text-[#193F2D]">
-            FreshMart
-          </span>
-          <span className="rounded-md bg-[#A9D58D]/35 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-[#245B3C]">
-            BD
-          </span>
+        <div className="text-2xl font-black tracking-tight">
+          <span className="text-[#193F2D]">FreshMart</span>
+          <span className="text-[#3E9A54]">BD</span>
         </div>
 
         <motion.p
           initial={prefersReduced ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.45, delay: 0.26 }}
-          className="mt-2.5 text-sm font-semibold text-[#245B3C]"
+          transition={{ duration: 0.45, delay: 0.22 }}
+          className="mt-2 text-sm font-semibold text-[#245B3C]"
         >
           {message}
         </motion.p>

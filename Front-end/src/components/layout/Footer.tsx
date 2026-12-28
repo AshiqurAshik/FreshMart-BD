@@ -30,45 +30,11 @@ const customerCareLinks = [
 
 function FreshMartFooterLogoMark() {
   return (
-    <span className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-text-heading via-brand-teal-hover to-brand-teal text-white shadow-[0_10px_24px_var(--shadow-teal)] ring-1 ring-inset ring-white/25 transition-all duration-300 ease-out group-hover:-translate-y-0.5 group-hover:shadow-[0_14px_28px_var(--shadow-aqua)]">
-      <svg
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-6 w-6"
-        aria-hidden="true"
-      >
-        {/* Sculpted Harvest Bowl / Dew Arc */}
-        <path
-          d="M5.5 16.5C5.5 22.8513 10.201 27.5 16 27.5C21.799 27.5 26.5 22.8513 26.5 16.5H5.5Z"
-          fill="white"
-          fillOpacity="0.18"
-          stroke="white"
-          strokeWidth="2"
-          strokeLinejoin="round"
-        />
-        {/* Crisp Botanical Leaf Rising From Center */}
-        <path
-          d="M16 16.5C16 10.8 19.6 6.2 25 5.5C25 11.4 21.4 16.5 16 16.5Z"
-          fill="#164E63"
-          stroke="#CCFBF1"
-          strokeWidth="1.5"
-          strokeLinejoin="round"
-        />
-        {/* Inner Leaf Vein */}
-        <path
-          d="M16.5 16C18.8 13.4 21 10.8 23.8 7.5"
-          stroke="#00BFA6"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-        {/* Fresh Dew Drop Accent */}
-        <path
-          d="M10.5 7.5C10.5 7.5 7.5 10.8 7.5 12.8C7.5 14.4569 8.84315 15.8 10.5 15.8C12.1569 15.8 13.5 14.4569 13.5 12.8C13.5 10.8 10.5 7.5 10.5 7.5Z"
-          fill="#00BFA6"
-        />
-      </svg>
-    </span>
+    <img
+      src="/images/freshmart-logo.png"
+      alt="FreshMart BD"
+      className="h-16 w-16 object-contain transition-transform duration-300 ease-out group-hover:scale-105"
+    />
   );
 }
 
@@ -94,23 +60,13 @@ export default function Footer() {
         <div>
           <Link
             href="/"
-            aria-label="FreshMart BD Home"
+            aria-label="FreshMartBD Home"
             className="group inline-flex items-center gap-3"
           >
             <FreshMartFooterLogoMark />
-
-            <span className="flex flex-col">
-              <span className="flex items-center gap-1.5 leading-none">
-                <span className="text-[21px] font-black tracking-tight text-white">
-                  FreshMart
-                </span>
-                <span className="rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-soft-aqua ring-1 ring-white/20 transition-colors duration-200 group-hover:bg-soft-aqua group-hover:text-text-heading group-hover:ring-soft-aqua">
-                  BD
-                </span>
-              </span>
-              <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.2em] text-soft-aqua">
-                Freshness Delivered
-              </span>
+            <span className="text-2xl font-black tracking-tight">
+              <span className="text-white">FreshMart</span>
+              <span className="text-[#A9D58D]">BD</span>
             </span>
           </Link>
 

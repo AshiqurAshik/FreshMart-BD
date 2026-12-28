@@ -9,6 +9,11 @@ export const metadata: Metadata = {
   title: "FreshMart BD | Fresh groceries, delivered",
   description:
     "Shop fresh fruits, vegetables, groceries and everyday essentials at FreshMart BD.",
+  icons: {
+    icon: "/icon.png",
+    shortcut: "/icon.png",
+    apple: "/apple-icon.png",
+  },
 };
 
 export default function RootLayout({

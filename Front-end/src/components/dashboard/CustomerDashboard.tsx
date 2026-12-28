@@ -575,9 +575,22 @@ export default function CustomerDashboard({
   const renderSidebarNav = () => (
     <div className="flex h-full flex-col">
       <div className="mb-6 border-b border-[#193F2D]/10 pb-5">
-        <span className="inline-flex items-center rounded-full bg-[#A9D58D]/30 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#245B3C]">
-          Customer Portal
-        </span>
+        <Link href="/" className="mb-4 inline-flex items-center gap-2">
+          <img
+            src="/images/freshmart-logo.png"
+            alt="FreshMartBD"
+            className="h-9 w-9 object-contain"
+          />
+          <span className="text-lg font-black tracking-tight">
+            <span className="text-[#193F2D]">FreshMart</span>
+            <span className="text-[#3E9A54]">BD</span>
+          </span>
+        </Link>
+        <div>
+          <span className="inline-flex items-center rounded-full bg-[#A9D58D]/30 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#245B3C]">
+            Customer Portal
+          </span>
+        </div>
         <p className="mt-2.5 truncate text-base font-black text-[#193F2D]">
           {user.name}
         </p>
@@ -706,9 +719,17 @@ export default function CustomerDashboard({
                 className="fixed inset-y-0 left-0 flex w-[80%] max-w-[300px] flex-col bg-white p-6 shadow-2xl"
               >
                 <div className="mb-4 flex items-center justify-between">
-                  <span className="text-sm font-black text-[#193F2D]">
-                    FreshMart BD
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <img
+                      src="/images/freshmart-logo.png"
+                      alt="FreshMartBD"
+                      className="h-9 w-9 object-contain"
+                    />
+                    <span className="text-base font-black tracking-tight">
+                      <span className="text-[#193F2D]">FreshMart</span>
+                      <span className="text-[#3E9A54]">BD</span>
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}

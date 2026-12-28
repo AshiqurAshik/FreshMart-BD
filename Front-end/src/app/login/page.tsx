@@ -314,11 +314,17 @@ export default function LoginPage() {
         <section className="relative hidden h-full flex-col justify-between overflow-hidden py-10 pr-10 text-white lg:flex">
           <Link
             href="/"
+            aria-label="FreshMartBD Home"
             className="relative z-10 inline-flex items-center gap-3"
           >
-            <span className="text-3xl">🛒</span>
-            <span className="text-2xl font-extrabold tracking-tight text-white">
-              FreshMart BD
+            <img
+              src="/images/freshmart-logo.png"
+              alt="FreshMartBD"
+              className="h-14 w-14 object-contain"
+            />
+            <span className="text-2xl font-black tracking-tight">
+              <span className="text-white">FreshMart</span>
+              <span className="text-[#A9D58D]">BD</span>
             </span>
           </Link>
 
@@ -360,11 +366,17 @@ export default function LoginPage() {
             {/* Mobile Logo */}
             <Link
               href="/"
-              className="mb-10 flex items-center justify-center gap-2 lg:hidden"
+              aria-label="FreshMartBD Home"
+              className="mb-10 flex items-center justify-center gap-2.5 lg:hidden"
             >
-              <span className="text-3xl">🛒</span>
-              <span className="text-2xl font-extrabold text-text-heading">
-                FreshMart BD
+              <img
+                src="/images/freshmart-logo.png"
+                alt="FreshMartBD"
+                className="h-14 w-14 object-contain"
+              />
+              <span className="text-2xl font-black tracking-tight">
+                <span className="text-[#193F2D]">FreshMart</span>
+                <span className="text-[#3E9A54]">BD</span>
               </span>
             </Link>
 
