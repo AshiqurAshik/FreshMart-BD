@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   AlertCircle,
   ArrowLeft,
@@ -26,6 +26,7 @@ import {
   Plus,
   Search,
   ShoppingBag,
+  ShoppingCart,
   Star,
   Trash2,
   Truck,
@@ -38,17 +39,15 @@ import type { ServerSessionUser } from '@/lib/auth-server';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 import { notify } from '@/components/ui/ToastProvider';
 import {
+  addMatchedProductToCart,
   fetchStoreProducts,
-  type GeneratedShoppingItem,
   type StoreProduct,
 } from '@/lib/tiny-plates';
 import MealPlannerSection, {
   type MealPlanMap,
 } from '@/components/dashboard/MealPlannerSection';
 import PantryCookSection from '@/components/dashboard/PantryCookSection';
-import ShoppingListsSection, {
-  type SavedShoppingList,
-} from '@/components/dashboard/ShoppingListsSection';
+import ShoppingListsSection from '@/components/dashboard/ShoppingListsSection';
 
 type SectionId =
   | 'overview'
@@ -268,19 +267,23 @@ function canRequestCancellation(order: OrderRecord): boolean {
 function statusBadgeClasses(status: OrderStatus) {
   switch (status) {
     case 'delivered':
-      return 'bg-[#A9D58D]/30 text-[#193F2D] border-[#245B3C]/20';
+      return 'bg-[#EEF5E9] text-[#193F2D] border-[#C9DEC0]';
     case 'shipped':
-      return 'bg-[#E6F4F1] text-[#0F766E] border-[#0F766E]/20';
+      return 'bg-[#ECF6F3] text-[#1B5E52] border-[#C5E0D9]';
     case 'processing':
-      return 'bg-[#EEF5E9] text-[#245B3C] border-[#245B3C]/20';
+      return 'bg-[#F3F8EE] text-[#245B3C] border-[#D3E3CB]';
     case 'confirmed':
+<<<<<<< HEAD
       return 'bg-[#FEF3C7]/70 text-[#92400E] border-[#B45309]/20';
     case 'cancellation_requested':
       return 'bg-[#FEF3C7] text-[#B45309] border-[#D97706]/30';
+=======
+      return 'bg-[#FCF7E8] text-[#8A5A12] border-[#EEDBB0]';
+>>>>>>> 3a51a26 (Add api releted things and feature)
     case 'cancelled':
-      return 'bg-[#FEF2F2] text-[#DC2626] border-[#DC2626]/20';
+      return 'bg-[#FDF2F2] text-[#B42318] border-[#F3D1CE]';
     default:
-      return 'bg-[#F5F8F2] text-[#475569] border-[#193F2D]/15';
+      return 'bg-[#F5F8F2] text-[#526056] border-[#E5EBE2]';
   }
 }
 
@@ -289,6 +292,7 @@ export default function CustomerDashboard({
 }: {
   user: ServerSessionUser;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   const [activeSection, setActiveSection] = useState<SectionId>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -326,7 +330,10 @@ export default function CustomerDashboard({
   // Food & Meal Tools state (Tiny Plates + real FreshMart products)
   const [storeProducts, setStoreProducts] = useState<StoreProduct[]>([]);
   const [mealPlan, setMealPlan] = useState<MealPlanMap>({});
-  const [shoppingLists, setShoppingLists] = useState<SavedShoppingList[]>([]);
+  const [openShoppingListId, setOpenShoppingListId] = useState<string | null>(
+    null,
+  );
+  const [addingRecId, setAddingRecId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchStoreProducts()
@@ -334,21 +341,28 @@ export default function CustomerDashboard({
       .catch(() => setStoreProducts([]));
   }, []);
 
-  const handleCreateShoppingListFromPlan = (
-    title: string,
-    items: GeneratedShoppingItem[],
-  ) => {
-    const newList: SavedShoppingList = {
-      id: `list-${Date.now()}`,
-      name: title,
-      items: items.map((item, idx) => ({
-        id: `item-${Date.now()}-${idx}`,
-        name: item.name,
-        quantity: item.quantityText || '1',
-        completed: false,
-      })),
-    };
-    setShoppingLists((prev) => [newList, ...prev]);
+  const recommendedProducts = useMemo(
+    () => storeProducts.filter((p) => Number(p.stock) > 0).slice(0, 4),
+    [storeProducts],
+  );
+
+  const handleAddRecommendedProduct = async (product: StoreProduct) => {
+    if (addingRecId) return;
+    try {
+      setAddingRecId(product.id);
+      await addMatchedProductToCart(product.id, 1);
+      notify.success(`Added ${product.name} to your cart.`);
+    } catch (err) {
+      notify.error(
+        err instanceof Error ? err.message : 'Unable to add product to cart.',
+      );
+    } finally {
+      setAddingRecId(null);
+    }
+  };
+
+  const handleOpenShoppingList = (listId: string) => {
+    setOpenShoppingListId(listId);
     setActiveSection('shopping-lists');
   };
 
@@ -908,34 +922,38 @@ export default function CustomerDashboard({
     'shopping-lists': 'My Shopping Lists',
   };
 
+  const sectionDescription: Record<SectionId, string> = {
+    overview: 'Your recent orders, spending summary, and fresh picks.',
+    orders: 'Track active deliveries and review your complete order history.',
+    addresses: 'Manage saved delivery locations for faster checkout.',
+    'meal-planner': 'Plan your week, discover recipes, and organize your shopping.',
+    pantry: 'Find real recipes using ingredients already in your kitchen.',
+    'shopping-lists': 'Organize ingredients and send matched items straight to your cart.',
+  };
+
   const renderSidebarNav = () => (
     <div className="flex h-full flex-col">
-      <div className="mb-6 border-b border-[#193F2D]/10 pb-5">
+      <div className="mb-5 border-b border-[#E5EBE2] pb-4">
         <Link href="/" className="mb-4 inline-flex items-center gap-2">
           <img
             src="/images/freshmart-logo.png"
             alt="FreshMartBD"
-            className="h-9 w-9 object-contain"
+            className="h-8 w-8 object-contain"
           />
-          <span className="text-lg font-black tracking-tight">
+          <span className="text-[17px] font-extrabold tracking-tight">
             <span className="text-[#193F2D]">FreshMart</span>
             <span className="text-[#3E9A54]">BD</span>
           </span>
         </Link>
-        <div>
-          <span className="inline-flex items-center rounded-full bg-[#A9D58D]/30 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#245B3C]">
-            Customer Portal
-          </span>
-        </div>
-        <p className="mt-2.5 truncate text-base font-black text-[#193F2D]">
+        <p className="truncate text-sm font-bold text-[#193F2D]">
           {user.name}
         </p>
-        <p className="truncate text-xs text-[#829084]">{user.email}</p>
+        <p className="mt-0.5 truncate text-xs text-[#829084]">{user.email}</p>
       </div>
 
       <nav aria-label="Dashboard navigation" className="flex flex-1 flex-col gap-5">
-        <div className="flex flex-col gap-1.5">
-          <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#829084]">
+        <div className="flex flex-col gap-1">
+          <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[#829084]">
             My Account
           </p>
           {accountItems.map((item) => {
@@ -946,16 +964,16 @@ export default function CustomerDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => switchSection(item.id)}
-                className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold transition ${
+                className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[#193F2D] text-white shadow-[0_10px_24px_rgba(25,63,45,0.2)]'
-                    : 'text-[#193F2D] hover:bg-[#F5F8F2] hover:text-[#245B3C]'
+                    ? 'bg-[#193F2D] text-white'
+                    : 'text-[#314739] hover:bg-[#F5F8F2] hover:text-[#193F2D]'
                 }`}
               >
                 <Icon
-                  size={17}
-                  strokeWidth={2.2}
-                  className={active ? 'text-[#A9D58D]' : 'text-[#245B3C]'}
+                  size={16}
+                  strokeWidth={2}
+                  className={active ? 'text-[#A9D58D]' : 'text-[#829084]'}
                 />
                 <span>{item.label}</span>
               </button>
@@ -964,15 +982,15 @@ export default function CustomerDashboard({
 
           <Link
             href="/account"
-            className="flex w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-sm font-bold text-[#193F2D] transition hover:bg-[#F5F8F2] hover:text-[#245B3C]"
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold text-[#314739] transition-colors hover:bg-[#F5F8F2] hover:text-[#193F2D]"
           >
-            <UserRound size={17} strokeWidth={2.2} className="text-[#245B3C]" />
+            <UserRound size={16} strokeWidth={2} className="text-[#829084]" />
             <span>My Profile</span>
           </Link>
         </div>
 
-        <div className="flex flex-col gap-1.5 border-t border-[#193F2D]/10 pt-4">
-          <p className="px-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#829084]">
+        <div className="flex flex-col gap-1 border-t border-[#E5EBE2] pt-4">
+          <p className="mb-1 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-[#829084]">
             Food & Meal Tools
           </p>
           {mealToolItems.map((item) => {
@@ -983,16 +1001,16 @@ export default function CustomerDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => switchSection(item.id)}
-                className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-sm font-bold transition ${
+                className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[#193F2D] text-white shadow-[0_10px_24px_rgba(25,63,45,0.2)]'
-                    : 'text-[#193F2D] hover:bg-[#F5F8F2] hover:text-[#245B3C]'
+                    ? 'bg-[#193F2D] text-white'
+                    : 'text-[#314739] hover:bg-[#F5F8F2] hover:text-[#193F2D]'
                 }`}
               >
                 <Icon
-                  size={17}
-                  strokeWidth={2.2}
-                  className={active ? 'text-[#A9D58D]' : 'text-[#245B3C]'}
+                  size={16}
+                  strokeWidth={2}
+                  className={active ? 'text-[#A9D58D]' : 'text-[#829084]'}
                 />
                 <span className="truncate">{item.label}</span>
               </button>
@@ -1001,12 +1019,12 @@ export default function CustomerDashboard({
         </div>
       </nav>
 
-      <div className="mt-6 border-t border-[#193F2D]/10 pt-5">
+      <div className="mt-5 border-t border-[#E5EBE2] pt-4">
         <Link
           href="/products"
-          className="flex items-center justify-center gap-2 rounded-2xl border border-[#193F2D]/15 bg-[#F5F8F2] px-4 py-3 text-sm font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#A9D58D]/25"
+          className="flex items-center justify-center gap-2 rounded-xl border border-[#E5EBE2] bg-[#F5F8F2] px-3.5 py-2.5 text-[13px] font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/35 hover:bg-white"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={15} />
           Back to Store
         </Link>
       </div>
@@ -1014,15 +1032,15 @@ export default function CustomerDashboard({
   );
 
   return (
-    <main className="min-h-screen bg-[#F5F8F2] py-8 lg:py-10">
+    <main className="min-h-screen bg-[#F5F8F2] py-6 lg:py-8">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Mobile Header Trigger */}
-        <div className="mb-5 flex items-center justify-between rounded-2xl border border-[#193F2D]/10 bg-white px-4 py-3 shadow-[0_8px_24px_rgba(25,63,45,0.05)] lg:hidden">
+        <div className="mb-4 flex items-center justify-between rounded-2xl border border-[#E5EBE2] bg-white px-4 py-3 shadow-[0_1px_2px_rgba(25,63,45,0.04)] lg:hidden">
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#245B3C]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#829084]">
               Customer Dashboard
             </p>
-            <p className="truncate text-sm font-extrabold text-[#193F2D]">
+            <p className="truncate text-sm font-bold text-[#193F2D]">
               {sectionLabel[activeSection]}
             </p>
           </div>
@@ -1030,9 +1048,9 @@ export default function CustomerDashboard({
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open dashboard menu"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#193F2D]/15 bg-[#F5F8F2] text-[#193F2D]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5EBE2] bg-[#F5F8F2] text-[#193F2D]"
           >
-            <Menu size={19} />
+            <Menu size={18} />
           </button>
         </div>
 
@@ -1044,35 +1062,29 @@ export default function CustomerDashboard({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
                 onClick={() => setMobileMenuOpen(false)}
-                className="fixed inset-0 bg-[#193F2D]/40 backdrop-blur-xs"
+                className="fixed inset-0 bg-[#193F2D]/35 backdrop-blur-[2px]"
               />
               <motion.aside
                 initial={{ x: '-100%' }}
                 animate={{ x: 0 }}
                 exit={{ x: '-100%' }}
-                transition={{ type: 'spring', stiffness: 360, damping: 34 }}
-                className="fixed inset-y-0 left-0 flex w-[80%] max-w-[300px] flex-col bg-white p-6 shadow-2xl"
+                transition={
+                  prefersReducedMotion
+                    ? { duration: 0 }
+                    : { type: 'spring', stiffness: 380, damping: 36 }
+                }
+                className="fixed inset-y-0 left-0 flex w-[82%] max-w-[290px] flex-col border-r border-[#E5EBE2] bg-white p-5 shadow-xl"
               >
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <img
-                      src="/images/freshmart-logo.png"
-                      alt="FreshMartBD"
-                      className="h-9 w-9 object-contain"
-                    />
-                    <span className="text-base font-black tracking-tight">
-                      <span className="text-[#193F2D]">FreshMart</span>
-                      <span className="text-[#3E9A54]">BD</span>
-                    </span>
-                  </div>
+                <div className="mb-3 flex items-center justify-end">
                   <button
                     type="button"
                     onClick={() => setMobileMenuOpen(false)}
                     aria-label="Close dashboard menu"
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-[#193F2D]/15 text-[#193F2D]"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5EBE2] text-[#193F2D] hover:bg-[#F5F8F2]"
                   >
-                    <X size={17} />
+                    <X size={16} />
                   </button>
                 </div>
                 {renderSidebarNav()}
@@ -1082,34 +1094,51 @@ export default function CustomerDashboard({
         </AnimatePresence>
 
         {/* Main Grid */}
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[260px_1fr] lg:gap-8">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[248px_1fr] lg:gap-7">
           {/* Desktop Sidebar */}
-          <aside className="sticky top-28 hidden rounded-3xl border border-[#193F2D]/10 bg-white p-6 shadow-[0_12px_32px_rgba(25,63,45,0.05)] lg:block">
+          <aside className="sticky top-24 hidden rounded-2xl border border-[#E5EBE2] bg-white p-5 shadow-[0_1px_2px_rgba(25,63,45,0.04)] lg:block">
             {renderSidebarNav()}
           </aside>
 
           {/* Active Section Content */}
           <div className="min-w-0 space-y-6">
+            {/* Compact Desktop Contextual Header */}
+            <header className="hidden items-center justify-between gap-4 border-b border-[#E5EBE2] pb-4 lg:flex">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold tracking-tight text-[#193F2D]">
+                  {sectionLabel[activeSection]}
+                </h1>
+                <p className="mt-0.5 text-[13px] text-[#829084]">
+                  {sectionDescription[activeSection]}
+                </p>
+              </div>
+              <Link
+                href="/account"
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-[#E5EBE2] bg-white px-3.5 py-2 text-xs font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/35 hover:bg-[#F5F8F2]"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#EEF5E9] text-[11px] font-bold text-[#245B3C]">
+                  {(user.name || 'U').charAt(0).toUpperCase()}
+                </span>
+                <span className="max-w-[140px] truncate">{user.name}</span>
+              </Link>
+            </header>
+
             {/* ==================== OVERVIEW ==================== */}
             {activeSection === 'overview' && (
               <>
-                {/* Welcome Banner */}
-                <section className="relative overflow-hidden rounded-3xl bg-[#193F2D] p-6 text-white shadow-[0_18px_40px_rgba(25,63,45,0.18)] sm:p-8">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[#A9D58D]/20 blur-3xl"
-                  />
-                  <div className="relative z-10 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-                    <div>
-                      <span className="inline-flex items-center rounded-full bg-[#A9D58D]/25 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#A9D58D]">
-                        Overview
-                      </span>
-                      <h1 className="mt-3 text-2xl font-black tracking-tight sm:text-3xl">
+                {/* Welcome Card (Minimal White Surface) */}
+                <section className="rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-[0_1px_2px_rgba(25,63,45,0.04)] sm:p-7">
+                  <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#245B3C]">
+                        Customer Overview
+                      </p>
+                      <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-[#193F2D] sm:text-[26px]">
                         Welcome back, {user.name.split(' ')[0]}
-                      </h1>
-                      <p className="mt-1.5 max-w-lg text-sm text-white/75">
+                      </h2>
+                      <p className="mt-1 max-w-lg text-sm text-[#829084]">
                         Track your fresh grocery deliveries, review past orders,
-                        and manage your saved delivery addresses.
+                        and plan your meals for the week.
                       </p>
                     </div>
 
@@ -1117,15 +1146,15 @@ export default function CustomerDashboard({
                       <button
                         type="button"
                         onClick={() => switchSection('orders')}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#A9D58D] px-5 py-2.5 text-sm font-bold text-[#193F2D] transition hover:bg-white"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#193F2D] px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#245B3C]"
                       >
                         View All Orders
-                        <ArrowRight size={15} />
+                        <ArrowRight size={14} />
                       </button>
                       <button
                         type="button"
                         onClick={() => switchSection('addresses')}
-                        className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#E5EBE2] bg-[#F5F8F2] px-4 py-2.5 text-[13px] font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/35 hover:bg-white"
                       >
                         Manage Addresses
                       </button>
@@ -1140,19 +1169,16 @@ export default function CustomerDashboard({
                       label: 'Total Orders',
                       value: ordersLoading ? '—' : stats.total,
                       icon: ShoppingBag,
-                      accent: 'bg-[#F5F8F2] text-[#193F2D]',
                     },
                     {
                       label: 'Pending Orders',
                       value: ordersLoading ? '—' : stats.pending,
                       icon: Clock,
-                      accent: 'bg-[#FEF3C7]/70 text-[#B45309]',
                     },
                     {
                       label: 'Completed Orders',
                       value: ordersLoading ? '—' : stats.completed,
                       icon: CheckCircle2,
-                      accent: 'bg-[#A9D58D]/30 text-[#245B3C]',
                     },
                     {
                       label: 'Total Amount Spent',
@@ -1160,26 +1186,23 @@ export default function CustomerDashboard({
                         ? '—'
                         : formatCurrency(stats.totalSpent),
                       icon: Wallet,
-                      accent: 'bg-[#EEF5E9] text-[#193F2D]',
                     },
                   ].map((card) => {
                     const Icon = card.icon;
                     return (
                       <div
                         key={card.label}
-                        className="rounded-2xl border border-[#193F2D]/10 bg-white p-5 shadow-[0_8px_24px_rgba(25,63,45,0.04)]"
+                        className="rounded-2xl border border-[#E5EBE2] bg-white p-5 shadow-[0_1px_2px_rgba(25,63,45,0.04)] transition-colors hover:border-[#C9DEC0]"
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold uppercase tracking-wider text-[#829084]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#829084]">
                             {card.label}
                           </span>
-                          <span
-                            className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.accent}`}
-                          >
-                            <Icon size={18} strokeWidth={2.2} />
+                          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F5F8F2] text-[#245B3C]">
+                            <Icon size={15} strokeWidth={2} />
                           </span>
                         </div>
-                        <p className="mt-4 text-2xl font-black tracking-tight text-[#193F2D]">
+                        <p className="mt-3 text-2xl font-bold tracking-tight text-[#193F2D] tabular-nums">
                           {card.value}
                         </p>
                       </div>
@@ -1188,10 +1211,10 @@ export default function CustomerDashboard({
                 </section>
 
                 {/* Recent Orders (Latest 5) */}
-                <section className="overflow-hidden rounded-3xl border border-[#193F2D]/10 bg-white shadow-[0_10px_28px_rgba(25,63,45,0.05)]">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#193F2D]/10 px-6 py-5">
+                <section className="overflow-hidden rounded-2xl border border-[#E5EBE2] bg-white shadow-[0_1px_2px_rgba(25,63,45,0.04)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EBE2] px-6 py-4">
                     <div>
-                      <h2 className="text-lg font-extrabold text-[#193F2D]">
+                      <h2 className="text-[15px] font-bold text-[#193F2D]">
                         Recent Orders
                       </h2>
                       <p className="text-xs text-[#829084]">
@@ -1201,10 +1224,10 @@ export default function CustomerDashboard({
                     <button
                       type="button"
                       onClick={() => switchSection('orders')}
-                      className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-bold text-[#245B3C] hover:text-[#193F2D]"
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#245B3C] transition-colors hover:text-[#193F2D]"
                     >
                       View all
-                      <ArrowRight size={15} />
+                      <ArrowRight size={13} />
                     </button>
                   </div>
 
@@ -1223,7 +1246,7 @@ export default function CustomerDashboard({
                       <button
                         type="button"
                         onClick={loadOrders}
-                        className="mt-4 rounded-full bg-[#193F2D] px-5 py-2 text-xs font-bold text-white"
+                        className="mt-4 rounded-xl bg-[#193F2D] px-4 py-2 text-xs font-semibold text-white"
                       >
                         Try again
                       </button>
@@ -1231,28 +1254,30 @@ export default function CustomerDashboard({
                   ) : recentOrders.length === 0 ? (
                     <div className="px-6 py-14 text-center">
                       <Package
-                        size={36}
-                        className="mx-auto mb-3 text-[#A9D58D]"
+                        size={30}
+                        strokeWidth={1.6}
+                        className="mx-auto mb-3 text-[#829084]"
                       />
-                      <h3 className="text-base font-bold text-[#193F2D]">
+                      <h3 className="text-sm font-bold text-[#193F2D]">
                         No orders yet
                       </h3>
-                      <p className="mt-1 text-sm text-[#829084]">
+                      <p className="mt-1 text-xs text-[#829084]">
                         When you place an order, it will appear right here.
                       </p>
                       <Link
                         href="/products"
-                        className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#193F2D] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#245B3C]"
+                        className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#193F2D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#245B3C]"
                       >
                         Explore Products
-                        <ArrowRight size={15} />
+                        <ArrowRight size={13} />
                       </Link>
                     </div>
                   ) : (
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px] text-left text-sm">
-                        <thead className="bg-[#F5F8F2] text-[11px] font-bold uppercase tracking-wider text-[#829084]">
+                      <table className="w-full min-w-[640px] text-left text-[13px]">
+                        <thead className="border-b border-[#E5EBE2] bg-[#F5F8F2]/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#829084]">
                           <tr>
+<<<<<<< HEAD
                             <th className="px-6 py-3.5">Order ID</th>
                             <th className="px-4 py-3.5">Date</th>
                             <th className="px-4 py-3.5">Items</th>
@@ -1260,31 +1285,43 @@ export default function CustomerDashboard({
                             <th className="px-4 py-3.5">Status</th>
                             <th className="px-4 py-3.5">Cancellation</th>
                             <th className="px-6 py-3.5 text-right">Action</th>
+=======
+                            <th className="px-6 py-3">Order ID</th>
+                            <th className="px-4 py-3">Date</th>
+                            <th className="px-4 py-3">Items</th>
+                            <th className="px-4 py-3">Total</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-6 py-3 text-right">Action</th>
+>>>>>>> 3a51a26 (Add api releted things and feature)
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#193F2D]/8">
+                        <tbody className="divide-y divide-[#E5EBE2]">
                           {recentOrders.map((order) => {
                             const status = normalizeStatus(order.order_status);
                             return (
                               <tr
                                 key={order.id}
-                                className="transition hover:bg-[#F5F8F2]/60"
+                                className="transition-colors hover:bg-[#F5F8F2]/60"
                               >
-                                <td className="px-6 py-4 font-bold text-[#193F2D]">
+                                <td className="px-6 py-3.5 font-semibold text-[#193F2D]">
                                   {order.order_number}
                                 </td>
-                                <td className="px-4 py-4 text-[#829084]">
+                                <td className="px-4 py-3.5 text-[#829084]">
                                   {formatDate(order.created_at)}
                                 </td>
-                                <td className="px-4 py-4 font-medium text-[#193F2D]">
+                                <td className="px-4 py-3.5 font-medium text-[#193F2D] tabular-nums">
                                   {countOrderItems(order)}
                                 </td>
-                                <td className="px-4 py-4 font-bold text-[#245B3C]">
+                                <td className="px-4 py-3.5 font-semibold text-[#193F2D] tabular-nums">
                                   {formatCurrency(order.total_amount)}
                                 </td>
-                                <td className="px-4 py-4">
+                                <td className="px-4 py-3.5">
                                   <span
+<<<<<<< HEAD
                                     className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${statusBadgeClasses(status)}`}
+=======
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${statusBadgeClasses(status)}`}
+>>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
                                     {formatOrderStatusLabel(status)}
                                   </span>
@@ -1298,13 +1335,18 @@ export default function CustomerDashboard({
                                     )}
                                   </span>
                                 </td>
-                                <td className="px-6 py-4 text-right">
+                                <td className="px-6 py-3.5 text-right">
                                   <button
                                     type="button"
+<<<<<<< HEAD
                                     onClick={() => handleOpenOrderDetails(order)}
                                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#193F2D]/15 px-3.5 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#F5F8F2]"
+=======
+                                    onClick={() => setSelectedOrder(order)}
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E5EBE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/40 hover:bg-[#F5F8F2]"
+>>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
-                                    <Eye size={13} />
+                                    <Eye size={12} />
                                     View Details
                                   </button>
                                 </td>
@@ -1316,30 +1358,117 @@ export default function CustomerDashboard({
                     </div>
                   )}
                 </section>
+
+                {/* Personalized Recommendations (Real PostgreSQL Products) */}
+                {recommendedProducts.length > 0 && (
+                  <section className="rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-[0_1px_2px_rgba(25,63,45,0.04)]">
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-[15px] font-bold text-[#193F2D]">
+                          Fresh Picks For You
+                        </h2>
+                        <p className="text-xs text-[#829084]">
+                          In-stock essentials from FreshMartBD ready for your next order.
+                        </p>
+                      </div>
+                      <Link
+                        href="/products"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#245B3C] transition-colors hover:text-[#193F2D]"
+                      >
+                        Browse all
+                        <ArrowRight size={13} />
+                      </Link>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                      {recommendedProducts.map((product) => (
+                        <article
+                          key={product.id}
+                          className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#E5EBE2] bg-[#F5F8F2]/40 transition-colors hover:border-[#C9DEC0] hover:bg-white"
+                        >
+                          <Link
+                            href={`/products/${encodeURIComponent(product.id)}`}
+                            className="block"
+                          >
+                            <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F8F2]">
+                              {product.image_url ? (
+                                <img
+                                  src={product.image_url}
+                                  alt={product.name}
+                                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center">
+                                  <ShoppingBag
+                                    size={22}
+                                    strokeWidth={1.5}
+                                    className="text-[#829084]"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-3.5 pb-2">
+                              {product.category?.name && (
+                                <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[#829084]">
+                                  {product.category.name}
+                                </p>
+                              )}
+                              <h3 className="mt-0.5 truncate text-[13px] font-semibold text-[#193F2D]">
+                                {product.name}
+                              </h3>
+                              <p className="mt-1 text-sm font-bold text-[#245B3C] tabular-nums">
+                                {formatCurrency(product.price)}
+                                {product.unit ? (
+                                  <span className="ml-1 text-[11px] font-normal text-[#829084]">
+                                    / {product.unit}
+                                  </span>
+                                ) : null}
+                              </p>
+                            </div>
+                          </Link>
+
+                          <div className="p-3.5 pt-1">
+                            <button
+                              type="button"
+                              disabled={addingRecId === product.id}
+                              onClick={() => handleAddRecommendedProduct(product)}
+                              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5EBE2] bg-white py-2 text-xs font-semibold text-[#193F2D] transition-colors hover:border-[#193F2D] hover:bg-[#193F2D] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <ShoppingCart size={12} />
+                              {addingRecId === product.id
+                                ? 'Adding...'
+                                : 'Add to Cart'}
+                            </button>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                )}
               </>
             )}
 
             {/* ==================== MY ORDERS ==================== */}
             {activeSection === 'orders' && (
-              <section className="overflow-hidden rounded-3xl border border-[#193F2D]/10 bg-white shadow-[0_10px_28px_rgba(25,63,45,0.05)]">
-                <div className="border-b border-[#193F2D]/10 p-6">
-                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <section className="overflow-hidden rounded-2xl border border-[#E5EBE2] bg-white shadow-[0_1px_2px_rgba(25,63,45,0.04)]">
+                <div className="border-b border-[#E5EBE2] p-6">
+                  <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                     <div>
-                      <h1 className="text-2xl font-black tracking-tight text-[#193F2D]">
-                        My Orders
-                      </h1>
-                      <p className="mt-1 text-sm text-[#829084]">
-                        Complete order history ({filteredOrders.length} matching
-                        orders).
+                      <h2 className="text-lg font-bold tracking-tight text-[#193F2D]">
+                        Order History
+                      </h2>
+                      <p className="mt-0.5 text-xs text-[#829084]">
+                        {filteredOrders.length} matching order
+                        {filteredOrders.length === 1 ? '' : 's'}
                       </p>
                     </div>
                   </div>
 
                   {/* Search & Status Filter */}
-                  <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                  <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
                     <div className="relative flex-1">
                       <Search
-                        size={17}
+                        size={15}
                         className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#829084]"
                       />
                       <input
@@ -1347,7 +1476,7 @@ export default function CustomerDashboard({
                         value={orderSearch}
                         onChange={(e) => setOrderSearch(e.target.value)}
                         placeholder="Search by order ID..."
-                        className="h-11 w-full rounded-xl border border-[#193F2D]/15 bg-[#F5F8F2] pl-10 pr-10 text-sm text-[#193F2D] outline-none transition placeholder:text-[#829084] focus:border-[#245B3C] focus:bg-white"
+                        className="h-10 w-full rounded-xl border border-[#E5EBE2] bg-[#F5F8F2]/60 pl-10 pr-10 text-[13px] text-[#193F2D] outline-none transition placeholder:text-[#829084] focus:border-[#245B3C] focus:bg-white"
                       />
                       {orderSearch && (
                         <button
@@ -1356,7 +1485,7 @@ export default function CustomerDashboard({
                           aria-label="Clear order search"
                           className="absolute right-3 top-1/2 -translate-y-1/2 text-[#829084] hover:text-[#193F2D]"
                         >
-                          <X size={16} />
+                          <X size={15} />
                         </button>
                       )}
                     </div>
@@ -1367,7 +1496,7 @@ export default function CustomerDashboard({
                         setStatusFilter(e.target.value as 'all' | OrderStatus)
                       }
                       aria-label="Filter orders by status"
-                      className="h-11 rounded-xl border border-[#193F2D]/15 bg-[#F5F8F2] px-4 text-sm font-semibold text-[#193F2D] outline-none transition focus:border-[#245B3C] focus:bg-white sm:w-48"
+                      className="h-10 rounded-xl border border-[#E5EBE2] bg-[#F5F8F2]/60 px-3.5 text-[13px] font-medium text-[#193F2D] outline-none transition focus:border-[#245B3C] focus:bg-white sm:w-44"
                     >
                       {ORDER_STATUSES.map((s) => (
                         <option key={s.value} value={s.value}>
@@ -1393,7 +1522,7 @@ export default function CustomerDashboard({
                     <button
                       type="button"
                       onClick={loadOrders}
-                      className="mt-4 rounded-full bg-[#193F2D] px-5 py-2 text-xs font-bold text-white"
+                      className="mt-4 rounded-xl bg-[#193F2D] px-4 py-2 text-xs font-semibold text-white"
                     >
                       Try again
                     </button>
@@ -1401,22 +1530,24 @@ export default function CustomerDashboard({
                 ) : paginatedOrders.length === 0 ? (
                   <div className="px-6 py-16 text-center">
                     <Package
-                      size={36}
-                      className="mx-auto mb-3 text-[#A9D58D]"
+                      size={30}
+                      strokeWidth={1.6}
+                      className="mx-auto mb-3 text-[#829084]"
                     />
-                    <h3 className="text-base font-bold text-[#193F2D]">
+                    <h3 className="text-sm font-bold text-[#193F2D]">
                       No matching orders found
                     </h3>
-                    <p className="mt-1 text-sm text-[#829084]">
+                    <p className="mt-1 text-xs text-[#829084]">
                       Try adjusting your search query or status filter.
                     </p>
                   </div>
                 ) : (
                   <>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[640px] text-left text-sm">
-                        <thead className="bg-[#F5F8F2] text-[11px] font-bold uppercase tracking-wider text-[#829084]">
+                      <table className="w-full min-w-[640px] text-left text-[13px]">
+                        <thead className="border-b border-[#E5EBE2] bg-[#F5F8F2]/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#829084]">
                           <tr>
+<<<<<<< HEAD
                             <th className="px-6 py-3.5">Order ID</th>
                             <th className="px-4 py-3.5">Date</th>
                             <th className="px-4 py-3.5">Items</th>
@@ -1424,31 +1555,43 @@ export default function CustomerDashboard({
                             <th className="px-4 py-3.5">Status</th>
                             <th className="px-4 py-3.5">Cancellation</th>
                             <th className="px-6 py-3.5 text-right">Action</th>
+=======
+                            <th className="px-6 py-3">Order ID</th>
+                            <th className="px-4 py-3">Date</th>
+                            <th className="px-4 py-3">Items</th>
+                            <th className="px-4 py-3">Total</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-6 py-3 text-right">Action</th>
+>>>>>>> 3a51a26 (Add api releted things and feature)
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#193F2D]/8">
+                        <tbody className="divide-y divide-[#E5EBE2]">
                           {paginatedOrders.map((order) => {
                             const status = normalizeStatus(order.order_status);
                             return (
                               <tr
                                 key={order.id}
-                                className="transition hover:bg-[#F5F8F2]/60"
+                                className="transition-colors hover:bg-[#F5F8F2]/60"
                               >
-                                <td className="px-6 py-4 font-bold text-[#193F2D]">
+                                <td className="px-6 py-3.5 font-semibold text-[#193F2D]">
                                   {order.order_number}
                                 </td>
-                                <td className="px-4 py-4 text-[#829084]">
+                                <td className="px-4 py-3.5 text-[#829084]">
                                   {formatDate(order.created_at)}
                                 </td>
-                                <td className="px-4 py-4 font-medium text-[#193F2D]">
+                                <td className="px-4 py-3.5 font-medium text-[#193F2D] tabular-nums">
                                   {countOrderItems(order)}
                                 </td>
-                                <td className="px-4 py-4 font-bold text-[#245B3C]">
+                                <td className="px-4 py-3.5 font-semibold text-[#193F2D] tabular-nums">
                                   {formatCurrency(order.total_amount)}
                                 </td>
-                                <td className="px-4 py-4">
+                                <td className="px-4 py-3.5">
                                   <span
+<<<<<<< HEAD
                                     className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${statusBadgeClasses(status)}`}
+=======
+                                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${statusBadgeClasses(status)}`}
+>>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
                                     {formatOrderStatusLabel(status)}
                                   </span>
@@ -1462,13 +1605,18 @@ export default function CustomerDashboard({
                                     )}
                                   </span>
                                 </td>
-                                <td className="px-6 py-4 text-right">
+                                <td className="px-6 py-3.5 text-right">
                                   <button
                                     type="button"
+<<<<<<< HEAD
                                     onClick={() => handleOpenOrderDetails(order)}
                                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#193F2D]/15 px-3.5 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#F5F8F2]"
+=======
+                                    onClick={() => setSelectedOrder(order)}
+                                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E5EBE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/40 hover:bg-[#F5F8F2]"
+>>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
-                                    <Eye size={13} />
+                                    <Eye size={12} />
                                     View Details
                                   </button>
                                 </td>
@@ -1481,21 +1629,21 @@ export default function CustomerDashboard({
 
                     {/* Pagination */}
                     {totalPages > 1 && (
-                      <div className="flex items-center justify-between border-t border-[#193F2D]/10 px-6 py-4 text-sm">
-                        <span className="text-[#829084]">
+                      <div className="flex items-center justify-between border-t border-[#E5EBE2] px-6 py-3.5 text-xs">
+                        <span className="font-medium text-[#829084]">
                           Page {safePage} of {totalPages}
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             disabled={safePage <= 1}
                             onClick={() =>
                               setCurrentPage((p) => Math.max(1, p - 1))
                             }
-                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#193F2D]/15 text-[#193F2D] transition hover:bg-[#F5F8F2] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5EBE2] text-[#193F2D] transition-colors hover:bg-[#F5F8F2] disabled:cursor-not-allowed disabled:opacity-40"
                             aria-label="Previous page"
                           >
-                            <ChevronLeft size={16} />
+                            <ChevronLeft size={15} />
                           </button>
                           <button
                             type="button"
@@ -1503,10 +1651,10 @@ export default function CustomerDashboard({
                             onClick={() =>
                               setCurrentPage((p) => Math.min(totalPages, p + 1))
                             }
-                            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#193F2D]/15 text-[#193F2D] transition hover:bg-[#F5F8F2] disabled:cursor-not-allowed disabled:opacity-40"
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#E5EBE2] text-[#193F2D] transition-colors hover:bg-[#F5F8F2] disabled:cursor-not-allowed disabled:opacity-40"
                             aria-label="Next page"
                           >
-                            <ChevronRight size={16} />
+                            <ChevronRight size={15} />
                           </button>
                         </div>
                       </div>
@@ -1518,22 +1666,22 @@ export default function CustomerDashboard({
 
             {/* ==================== MY ADDRESSES ==================== */}
             {activeSection === 'addresses' && (
-              <section className="rounded-3xl border border-[#193F2D]/10 bg-white p-6 shadow-[0_10px_28px_rgba(25,63,45,0.05)]">
-                <div className="flex flex-col justify-between gap-4 border-b border-[#193F2D]/10 pb-5 sm:flex-row sm:items-center">
+              <section className="rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-[0_1px_2px_rgba(25,63,45,0.04)]">
+                <div className="flex flex-col justify-between gap-4 border-b border-[#E5EBE2] pb-5 sm:flex-row sm:items-center">
                   <div>
-                    <h1 className="text-2xl font-black tracking-tight text-[#193F2D]">
-                      My Addresses
-                    </h1>
-                    <p className="mt-1 text-sm text-[#829084]">
-                      Manage your saved delivery locations for faster checkout.
+                    <h2 className="text-lg font-bold tracking-tight text-[#193F2D]">
+                      Saved Delivery Addresses
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#829084]">
+                      Add, edit, or set your default shipping location.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={openAddAddress}
-                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#193F2D] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#245B3C]"
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#193F2D] px-4 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#245B3C]"
                   >
-                    <Plus size={16} />
+                    <Plus size={15} />
                     Add New Address
                   </button>
                 </div>
@@ -1553,61 +1701,65 @@ export default function CustomerDashboard({
                     <button
                       type="button"
                       onClick={loadAddresses}
-                      className="mt-4 rounded-full bg-[#193F2D] px-5 py-2 text-xs font-bold text-white"
+                      className="mt-4 rounded-xl bg-[#193F2D] px-4 py-2 text-xs font-semibold text-white"
                     >
                       Try again
                     </button>
                   </div>
                 ) : addresses.length === 0 ? (
                   <div className="py-14 text-center">
-                    <MapPin size={36} className="mx-auto mb-3 text-[#A9D58D]" />
-                    <h3 className="text-base font-bold text-[#193F2D]">
+                    <MapPin
+                      size={30}
+                      strokeWidth={1.6}
+                      className="mx-auto mb-3 text-[#829084]"
+                    />
+                    <h3 className="text-sm font-bold text-[#193F2D]">
                       No saved addresses yet
                     </h3>
-                    <p className="mt-1 text-sm text-[#829084]">
+                    <p className="mt-1 text-xs text-[#829084]">
                       Add a delivery address so checkout is effortless.
                     </p>
                     <button
                       type="button"
                       onClick={openAddAddress}
-                      className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-full bg-[#193F2D] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#245B3C]"
+                      className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#193F2D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#245B3C]"
                     >
-                      <Plus size={15} />
+                      <Plus size={14} />
                       Add Address
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
                     {addresses.map((address) => {
                       const busy = busyAddressId === address.id;
                       return (
                         <article
                           key={address.id}
-                          className={`flex flex-col justify-between rounded-2xl border p-5 transition ${
+                          className={`flex flex-col justify-between rounded-xl border p-5 transition-colors ${
                             address.is_default
-                              ? 'border-[#245B3C] bg-[#F5F8F2]'
-                              : 'border-[#193F2D]/12 bg-white hover:border-[#245B3C]/40'
+                              ? 'border-[#245B3C]/45 bg-[#F5F8F2]'
+                              : 'border-[#E5EBE2] bg-white hover:border-[#C9DEC0]'
                           }`}
                         >
                           <div>
                             <div className="flex items-start justify-between gap-3">
                               <div>
-                                <h3 className="font-bold text-[#193F2D]">
+                                <h3 className="text-sm font-bold text-[#193F2D]">
                                   {address.full_name}
                                 </h3>
-                                <p className="mt-0.5 text-xs font-medium text-[#829084]">
+                                <p className="mt-0.5 text-xs text-[#829084]">
                                   {address.phone}
                                 </p>
                               </div>
                               {address.is_default && (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#245B3C] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                                  <Star size={11} className="fill-[#A9D58D] text-[#A9D58D]" />
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#193F2D] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                                  <Star size={10} className="fill-[#A9D58D] text-[#A9D58D]" />
                                   Default
                                 </span>
                               )}
                             </div>
 
-                            <p className="mt-3 text-sm leading-relaxed text-[#475569]">
+                            <p className="mt-3 text-[13px] leading-relaxed text-[#3E5245]">
                               {address.address_line}
                             </p>
                             <p className="mt-1 text-xs text-[#829084]">
@@ -1616,14 +1768,14 @@ export default function CustomerDashboard({
                                 ? ` - ${address.postal_code}`
                                 : ''}
                             </p>
-                            <span className="mt-3 inline-flex rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#245B3C] ring-1 ring-[#193F2D]/10">
+                            <span className="mt-3 inline-flex rounded-md border border-[#E5EBE2] bg-white px-2 py-0.5 text-[11px] font-medium text-[#245B3C]">
                               {address.delivery_zone === 'outside_dhaka'
                                 ? 'Outside Dhaka'
                                 : 'Inside Dhaka'}
                             </span>
                           </div>
 
-                          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-[#193F2D]/10 pt-4">
+                          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E5EBE2] pt-3.5">
                             {!address.is_default && (
                               <button
                                 type="button"
@@ -1631,9 +1783,9 @@ export default function CustomerDashboard({
                                 onClick={() =>
                                   handleSetDefaultAddress(address.id)
                                 }
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#A9D58D]/30 px-3 py-1.5 text-xs font-bold text-[#193F2D] transition hover:bg-[#A9D58D]/50 disabled:opacity-50"
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#C9DEC0] bg-[#EEF5E9] px-2.5 py-1.5 text-[11px] font-semibold text-[#193F2D] transition-colors hover:bg-[#DFECD6] disabled:opacity-50"
                               >
-                                <Star size={12} />
+                                <Star size={11} />
                                 Set Default
                               </button>
                             )}
@@ -1641,18 +1793,18 @@ export default function CustomerDashboard({
                               type="button"
                               disabled={busy}
                               onClick={() => openEditAddress(address)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[#193F2D]/15 bg-white px-3 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] disabled:opacity-50"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E5EBE2] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/40 disabled:opacity-50"
                             >
-                              <Pencil size={12} />
+                              <Pencil size={11} />
                               Edit
                             </button>
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => handleDeleteAddress(address.id)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D1CE] bg-[#FDF2F2] px-2.5 py-1.5 text-[11px] font-semibold text-[#B42318] transition-colors hover:bg-[#FCE4E4] disabled:opacity-50"
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={11} />
                               Delete
                             </button>
                           </div>
@@ -1670,7 +1822,7 @@ export default function CustomerDashboard({
                 plan={mealPlan}
                 onChangePlan={setMealPlan}
                 storeProducts={storeProducts}
-                onCreateShoppingListFromPlan={handleCreateShoppingListFromPlan}
+                onOpenShoppingList={handleOpenShoppingList}
               />
             )}
 
@@ -1680,9 +1832,9 @@ export default function CustomerDashboard({
 
             {activeSection === 'shopping-lists' && (
               <ShoppingListsSection
-                lists={shoppingLists}
-                onChangeLists={setShoppingLists}
                 storeProducts={storeProducts}
+                initialSelectedListId={openShoppingListId}
+                onClearInitialSelectedListId={() => setOpenShoppingListId(null)}
               />
             )}
           </div>
@@ -1704,10 +1856,24 @@ export default function CustomerDashboard({
               role="dialog"
               aria-modal="true"
               aria-label={`Order details for ${selectedOrder.order_number}`}
-              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: 12, scale: 0.98 }
+              }
               animate={{ opacity: 1, y: 0, scale: 1 }}
+<<<<<<< HEAD
               exit={{ opacity: 0, y: 14, scale: 0.97 }}
               className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
+=======
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: 10, scale: 0.98 }
+              }
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+              className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-xl sm:p-7"
+>>>>>>> 3a51a26 (Add api releted things and feature)
             >
               {(() => {
                 const status = normalizeStatus(selectedOrder.order_status);
@@ -2255,10 +2421,19 @@ export default function CustomerDashboard({
               role="dialog"
               aria-modal="true"
               aria-label={editingAddress ? 'Edit address' : 'Add new address'}
-              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              initial={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: 12, scale: 0.98 }
+              }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 14, scale: 0.97 }}
-              className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl sm:p-7"
+              exit={
+                prefersReducedMotion
+                  ? { opacity: 0 }
+                  : { opacity: 0, y: 10, scale: 0.98 }
+              }
+              transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
+              className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-xl sm:p-7"
             >
               <div className="flex items-center justify-between border-b border-[#193F2D]/10 pb-4">
                 <h2 className="text-lg font-black text-[#193F2D]">

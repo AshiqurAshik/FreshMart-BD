@@ -16,6 +16,8 @@ import { CategoryModule } from "./modules/category/category.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { UploadsModule } from "./modules/uploads/uploads.module";
 import { TinyPlatesModule } from "./modules/tiny-plates/tiny-plates.module";
+import { MealPlansModule } from "./modules/meal-plans/meal-plans.module";
+import { ShoppingListsModule } from "./modules/shopping-lists/shopping-lists.module";
 
 @Module({
   imports: [
@@ -50,6 +52,8 @@ import { TinyPlatesModule } from "./modules/tiny-plates/tiny-plates.module";
     CartsModule,
     UploadsModule,
     TinyPlatesModule,
+    MealPlansModule,
+    ShoppingListsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

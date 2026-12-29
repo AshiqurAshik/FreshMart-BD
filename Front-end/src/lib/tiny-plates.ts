@@ -165,6 +165,7 @@ function extractErrorMessage(data: unknown, fallback: string): string {
 export async function searchRecipes(
   query: string,
   limit = 12,
+  options?: { cuisine?: string; diet?: string },
 ): Promise<RecipeSummary[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
@@ -173,6 +174,8 @@ export async function searchRecipes(
     query: trimmed,
     limit: String(limit),
   });
+  if (options?.cuisine?.trim()) params.set('cuisine', options.cuisine.trim());
+  if (options?.diet?.trim()) params.set('diet', options.diet.trim());
 
   const response = await fetch(`/api/tiny-plates/search?${params}`, {
     cache: 'no-store',
@@ -188,8 +191,14 @@ export async function searchRecipes(
     .filter((item): item is RecipeSummary => item !== null);
 }
 
-export async function getPopularRecipes(limit = 8): Promise<RecipeSummary[]> {
+export async function getPopularRecipes(
+  limit = 8,
+  options?: { cuisine?: string; diet?: string },
+): Promise<RecipeSummary[]> {
   const params = new URLSearchParams({ limit: String(limit) });
+  if (options?.cuisine?.trim()) params.set('cuisine', options.cuisine.trim());
+  if (options?.diet?.trim()) params.set('diet', options.diet.trim());
+
   const response = await fetch(`/api/tiny-plates/popular?${params}`, {
     cache: 'no-store',
   });
@@ -209,6 +218,7 @@ export async function getPopularRecipes(limit = 8): Promise<RecipeSummary[]> {
 export async function findRecipesByPantry(
   ingredients: string[],
   limit = 12,
+  options?: { diet?: string; max_time?: string; exclude?: string },
 ): Promise<RecipeSummary[]> {
   const cleaned = ingredients.map((i) => i.trim()).filter(Boolean);
   if (cleaned.length === 0) return [];
@@ -217,6 +227,9 @@ export async function findRecipesByPantry(
     ingredients: cleaned.join(','),
     limit: String(limit),
   });
+  if (options?.diet?.trim()) params.set('diet', options.diet.trim());
+  if (options?.max_time?.trim()) params.set('max_time', options.max_time.trim());
+  if (options?.exclude?.trim()) params.set('exclude', options.exclude.trim());
 
   const response = await fetch(`/api/tiny-plates/pantry?${params}`, {
     cache: 'no-store',
@@ -458,34 +471,117 @@ export async function fetchStoreProducts(): Promise<StoreProduct[]> {
   return Array.isArray(data) ? (data as StoreProduct[]) : [];
 }
 
-/** Match a recipe ingredient string against real in-stock FreshMart products. */
+const INGREDIENT_STOP_WORDS = new Set([
+  'cup', 'cups', 'tbsp', 'tablespoon', 'tablespoons', 'tsp', 'teaspoon',
+  'teaspoons', 'gram', 'grams', 'kg', 'lb', 'lbs', 'oz', 'ml', 'liter',
+  'litre', 'pinch', 'clove', 'cloves', 'slice', 'slices', 'piece', 'pieces',
+  'fresh', 'large', 'small', 'medium', 'extra', 'virgin', 'organic',
+  'chopped', 'sliced', 'diced', 'minced', 'grated', 'crushed', 'peeled',
+  'finely', 'roughly', 'ground', 'dried', 'whole', 'raw', 'cooked',
+  'optional', 'taste', 'divided', 'room', 'temperature', 'with', 'and',
+  'for', 'the', 'into', 'from', 'about',
+]);
+
+function singularizeToken(token: string): string {
+  if (token.length > 4 && token.endsWith('ies')) {
+    return `${token.slice(0, -3)}y`;
+  }
+  if (token.length > 4 && token.endsWith('es')) {
+    return token.slice(0, -2);
+  }
+  if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) {
+    return token.slice(0, -1);
+  }
+  return token;
+}
+
+/** Extract meaningful, normalized tokens from an ingredient or product label. */
+export function normalizeIngredientTokens(raw: string): string[] {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\d+(\.\d+)?\s*(\/\s*\d+)?/g, ' ')
+    .replace(/[^a-z\s]/g, ' ');
+
+  return cleaned
+    .split(/\s+/)
+    .map((t) => singularizeToken(t.trim()))
+    .filter((t) => t.length >= 3 && !INGREDIENT_STOP_WORDS.has(t));
+}
+
+/**
+ * Conservatively determine whether a recipe's required ingredient is already
+ * available at home based on the customer's selected pantry ingredients.
+ * Uses word-boundary token matching so e.g. "egg" does not match "eggplant".
+ */
+export function isIngredientAvailableAtHome(
+  requiredIngredient: string,
+  availableAtHome: string[],
+): boolean {
+  if (!requiredIngredient.trim() || availableAtHome.length === 0) return false;
+  const reqTokens = normalizeIngredientTokens(requiredIngredient);
+  if (reqTokens.length === 0) {
+    const reqLower = requiredIngredient.toLowerCase().trim();
+    return availableAtHome.some((a) => a.toLowerCase().trim() === reqLower);
+  }
+
+  const reqSet = new Set(reqTokens);
+  for (const owned of availableAtHome) {
+    const ownedTokens = normalizeIngredientTokens(owned);
+    if (ownedTokens.length === 0) continue;
+    // Every meaningful token in the customer's owned item must appear as a full token in the required ingredient
+    const allOwnedPresent = ownedTokens.every((t) => reqSet.has(t));
+    if (allOwnedPresent) return true;
+  }
+
+  return false;
+}
+
+/**
+ * Conservatively match a recipe ingredient string against real in-stock
+ * FreshMart PostgreSQL products using exact/word-boundary token scoring.
+ */
 export function matchIngredientToProduct(
   ingredient: string,
   products: StoreProduct[],
 ): StoreProduct | null {
-  const normalized = ingredient.toLowerCase().replace(/[^a-z0-9\s]/g, ' ');
-  const tokens = normalized
-    .split(/\s+/)
-    .filter((t) => t.length >= 3 && !['cup', 'cups', 'tbsp', 'tsp', 'fresh', 'large', 'small', 'medium', 'chopped', 'sliced', 'diced', 'with', 'and', 'for'].includes(t));
+  const reqTokens = normalizeIngredientTokens(ingredient);
+  if (reqTokens.length === 0) return null;
 
-  if (tokens.length === 0) return null;
-
+  const reqPhrase = reqTokens.join(' ');
   let best: StoreProduct | null = null;
   let bestScore = 0;
 
   for (const product of products) {
-    if (!product || product.stock <= 0) continue;
-    const name = product.name.toLowerCase();
+    if (!product || Number(product.stock) <= 0) continue;
+    const prodTokens = normalizeIngredientTokens(product.name);
+    if (prodTokens.length === 0) continue;
+
+    const prodPhrase = prodTokens.join(' ');
+    const prodSet = new Set(prodTokens);
+    let matchedCount = 0;
     let score = 0;
 
-    if (name.includes(normalized.trim()) && normalized.trim().length >= 3) {
-      score += 5;
-    }
-
-    for (const token of tokens) {
-      if (name.includes(token)) {
-        score += 2;
+    if (prodPhrase === reqPhrase) {
+      score += 10;
+      matchedCount = reqTokens.length;
+    } else {
+      for (const token of reqTokens) {
+        if (prodSet.has(token)) {
+          matchedCount += 1;
+          score += 3;
+        }
       }
+      // Avoid matching a 3-word product when only 1 generic token overlaps unless it's the core 1-word query
+      if (matchedCount === 0) continue;
+      if (reqTokens.length >= 2 && matchedCount / reqTokens.length < 0.5) {
+        continue;
+      }
+      // Prefer tighter name length matches
+      if (prodTokens.length > reqTokens.length + 2 && matchedCount < 2) {
+        continue;
+      }
+      score -= Math.max(0, prodTokens.length - matchedCount) * 0.25;
     }
 
     if (score > bestScore) {
@@ -494,7 +590,7 @@ export function matchIngredientToProduct(
     }
   }
 
-  return bestScore >= 2 ? best : null;
+  return bestScore >= 3 ? best : null;
 }
 
 /** Add a matched FreshMart PostgreSQL product to the authenticated customer's cart. */
