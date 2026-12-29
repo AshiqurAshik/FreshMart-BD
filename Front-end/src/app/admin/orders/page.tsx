@@ -26,7 +26,16 @@ import {
   showErrorAlert,
   showLoadingAlert,
   showSuccessAlert,
+  showWarningAlert,
 } from "@/lib/admin-alerts";
+
+const COD_PAYMENT_WARNING_TITLE = "Payment Collection Required";
+const COD_PAYMENT_WARNING_MESSAGE =
+  "Please collect the cash payment from the customer and mark the payment as Paid before completing delivery.";
+
+const isCodPendingPayment = (order: Pick<Order, "payment_method" | "payment_status">) =>
+  order.payment_method?.toUpperCase() === "COD" &&
+  order.payment_status?.toLowerCase() === "pending";
 
 type OrderItem = {
   product_id: string;
@@ -222,16 +231,40 @@ export default function AdminOrdersPage() {
 
     if (value === currentValue) return;
 
+    if (
+      field === "order_status" &&
+      value === "delivered" &&
+      isCodPendingPayment(order)
+    ) {
+      await showWarningAlert(
+        COD_PAYMENT_WARNING_TITLE,
+        COD_PAYMENT_WARNING_MESSAGE,
+      );
+      return;
+    }
+
     const fieldLabel =
       field === "order_status" ? "order status" : "payment status";
     const isDestructive =
       field === "order_status" && value === "cancelled";
+    const isCodPaymentConfirmation =
+      field === "payment_status" &&
+      value === "paid" &&
+      isCodPendingPayment(order);
 
     const confirmed = await confirmAction({
-      title: `Change ${field === "order_status" ? "Order Status" : "Payment Status"}?`,
-      text: `Update ${order.order_number} ${fieldLabel} from "${currentValue}" to "${value}"?`,
-      confirmButtonText: isDestructive ? "Yes, cancel order" : "Yes, update",
-      cancelButtonText: "Keep current",
+      title: isCodPaymentConfirmation
+        ? "Confirm Payment Collection?"
+        : `Change ${field === "order_status" ? "Order Status" : "Payment Status"}?`,
+      text: isCodPaymentConfirmation
+        ? `Confirm that cash payment of ${money(order.total_amount)} has been collected for ${order.order_number} and mark the payment as Paid?`
+        : `Update ${order.order_number} ${fieldLabel} from "${currentValue}" to "${value}"?`,
+      confirmButtonText: isDestructive
+        ? "Yes, cancel order"
+        : isCodPaymentConfirmation
+          ? "Yes, mark as Paid"
+          : "Yes, update",
+      cancelButtonText: isCodPaymentConfirmation ? "Cancel" : "Keep current",
       icon: isDestructive ? "warning" : "question",
       danger: isDestructive,
     });
@@ -273,6 +306,8 @@ export default function AdminOrdersPage() {
         );
         if (isAuthStatus(response.status)) {
           await showAuthErrorAlert(message, response.status);
+        } else if (message === COD_PAYMENT_WARNING_MESSAGE) {
+          await showWarningAlert(COD_PAYMENT_WARNING_TITLE, message);
         } else {
           await showErrorAlert("Update Failed", message);
         }
@@ -302,7 +337,9 @@ export default function AdminOrdersPage() {
       );
 
       await showSuccessAlert(
-        "Order Status Updated",
+        field === "payment_status"
+          ? "Payment Status Updated"
+          : "Order Status Updated",
         `Order ${order.order_number} ${fieldLabel} updated to "${value}".`,
       );
     } catch (err) {
@@ -489,6 +526,20 @@ export default function AdminOrdersPage() {
                           {order.payment_method}
                         </p>
                         <StatusBadge status={order.payment_status} />
+                        {isCodPendingPayment(order) &&
+                          !terminalStatus(order.order_status) &&
+                          order.order_status !== "cancellation_requested" && (
+                            <button
+                              type="button"
+                              disabled={updatingId === order.id}
+                              onClick={() =>
+                                updateOrder(order, "payment_status", "paid")
+                              }
+                              className="mt-1.5 block rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Mark as Paid
+                            </button>
+                          )}
                       </td>
 
                       <td className="px-5 py-4">

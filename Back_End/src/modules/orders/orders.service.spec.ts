@@ -317,3 +317,94 @@ describe("OrdersService - Admin-Approved Cancellation System", () => {
     expect(stockUpdates).toHaveLength(0);
   });
 });
+
+describe("OrdersService - Cash on Delivery (COD) Delivery Workflow", () => {
+  it("allows COD orders with pending payment to move through processing and shipped normally", async () => {
+    const order = makeOrder({
+      payment_method: "COD",
+      payment_status: "pending",
+      order_status: "pending",
+    });
+    const { service, orders } = createMockSetup([order]);
+
+    await service.updateStatus(order.id, {
+      order_status: "processing",
+      payment_status: "pending",
+    });
+    expect(orders.get(order.id)?.order_status).toBe("processing");
+    expect(orders.get(order.id)?.payment_status).toBe("pending");
+
+    await service.updateStatus(order.id, {
+      order_status: "shipped",
+      payment_status: "pending",
+    });
+    expect(orders.get(order.id)?.order_status).toBe("shipped");
+    expect(orders.get(order.id)?.payment_status).toBe("pending");
+  });
+
+  it("blocks marking a COD order as delivered when payment status is pending", async () => {
+    const order = makeOrder({
+      payment_method: "COD",
+      payment_status: "pending",
+      order_status: "shipped",
+    });
+    const { service, orders } = createMockSetup([order]);
+
+    await expect(
+      service.updateStatus(order.id, {
+        order_status: "delivered",
+      }),
+    ).rejects.toThrow(
+      "Please collect the cash payment from the customer and mark the payment as Paid before completing delivery.",
+    );
+
+    await expect(
+      service.updateStatus(order.id, {
+        order_status: "delivered",
+        payment_status: "pending",
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(orders.get(order.id)?.order_status).toBe("shipped");
+    expect(orders.get(order.id)?.payment_status).toBe("pending");
+  });
+
+  it("allows marking a COD order as delivered after payment is updated to paid", async () => {
+    const order = makeOrder({
+      payment_method: "COD",
+      payment_status: "pending",
+      order_status: "shipped",
+    });
+    const { service, orders } = createMockSetup([order]);
+
+    await service.updateStatus(order.id, {
+      order_status: "shipped",
+      payment_status: "paid",
+    });
+    expect(orders.get(order.id)?.order_status).toBe("shipped");
+    expect(orders.get(order.id)?.payment_status).toBe("paid");
+
+    await service.updateStatus(order.id, {
+      order_status: "delivered",
+      payment_status: "paid",
+    });
+    expect(orders.get(order.id)?.order_status).toBe("delivered");
+    expect(orders.get(order.id)?.payment_status).toBe("paid");
+  });
+
+  it("preserves existing online payment workflow without applying COD pending block", async () => {
+    const order = makeOrder({
+      payment_method: "BKASH",
+      payment_status: "pending",
+      order_status: "shipped",
+    });
+    const { service, orders } = createMockSetup([order]);
+
+    await service.updateStatus(order.id, {
+      order_status: "delivered",
+      payment_status: "pending",
+    });
+    expect(orders.get(order.id)?.order_status).toBe("delivered");
+    expect(orders.get(order.id)?.payment_status).toBe("pending");
+  });
+});

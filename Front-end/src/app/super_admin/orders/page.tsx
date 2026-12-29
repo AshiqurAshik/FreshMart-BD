@@ -28,7 +28,12 @@ import {
 } from 'lucide-react';
 
 import Pagination from '@/components/super_admin/Pagination';
+import { showWarningAlert } from '@/lib/admin-alerts';
 import { formatCurrency } from '@/lib/super-admin-analytics-data';
+
+const COD_PAYMENT_WARNING_TITLE = 'Payment Collection Required';
+const COD_PAYMENT_WARNING_MESSAGE =
+  'Please collect the cash payment from the customer and mark the payment as Paid before completing delivery.';
 import {
   ORDER_STATUS_OPTIONS,
   PAYMENT_STATUS_OPTIONS,
@@ -257,6 +262,21 @@ export default function SuperAdminOrdersPage() {
     event.preventDefault();
     if (!selectedOrder || savingStatus) return;
 
+    const isCodOrder = selectedOrder.payment_method?.toUpperCase() === 'COD';
+    if (
+      isCodOrder &&
+      nextOrderStatus === 'delivered' &&
+      nextPaymentStatus === 'pending'
+    ) {
+      setStatusError(COD_PAYMENT_WARNING_MESSAGE);
+      await showWarningAlert(
+        COD_PAYMENT_WARNING_TITLE,
+        COD_PAYMENT_WARNING_MESSAGE,
+        { target: detailDialogRef.current ?? undefined },
+      );
+      return;
+    }
+
     try {
       setSavingStatus(true);
       setStatusError('');
@@ -277,7 +297,13 @@ export default function SuperAdminOrdersPage() {
       const payload = await readJson(response);
 
       if (!response.ok) {
-        setStatusError(extractMessage(payload, 'Unable to update order status.'));
+        const message = extractMessage(payload, 'Unable to update order status.');
+        setStatusError(message);
+        if (message === COD_PAYMENT_WARNING_MESSAGE) {
+          await showWarningAlert(COD_PAYMENT_WARNING_TITLE, message, {
+            target: detailDialogRef.current ?? undefined,
+          });
+        }
         return;
       }
 

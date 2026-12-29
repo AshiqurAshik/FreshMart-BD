@@ -11,7 +11,6 @@ import {
 
 import {
   Tags,
-  Plus,
   Search,
   PencilLine,
   Trash2,
@@ -223,22 +222,6 @@ export default function SuperAdminCategoriesPage() {
             Organize store products using real database categories.
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setName('');
-            setDescription('');
-            setFormError('');
-            setSuccessMessage('');
-            setFormOpen(true);
-          }}
-          className="inline-flex w-fit items-center gap-2 rounded-xl bg-brand-teal px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-teal-hover"
-        >
-          <Plus size={18} />
-          Add Category
-        </button>
       </section>
 
       {successMessage && (

@@ -91,7 +91,11 @@ export function showAuthErrorAlert(text?: string, status?: number) {
   });
 }
 
-export function showWarningAlert(title: string, text?: string) {
+export function showWarningAlert(
+  title: string,
+  text?: string,
+  options?: Pick<SweetAlertOptions, "target">,
+) {
   return Swal.fire({
     ...baseOptions,
     icon: "warning",
@@ -100,6 +104,7 @@ export function showWarningAlert(title: string, text?: string) {
     text,
     confirmButtonColor: BRAND.teal,
     confirmButtonText: "OK",
+    ...options,
   });
 }
 

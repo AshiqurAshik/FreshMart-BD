@@ -221,6 +221,24 @@ export class OrdersService {
         throw new BadRequestException("A shipped order cannot be cancelled");
       }
 
+      const isCodOrder = order.payment_method?.toUpperCase() === "COD";
+      const effectiveOrderStatus = dto.order_status?.toLowerCase();
+      const effectivePaymentStatus = (
+        dto.payment_status ??
+        order.payment_status ??
+        ""
+      ).toLowerCase();
+
+      if (
+        isCodOrder &&
+        effectiveOrderStatus === "delivered" &&
+        effectivePaymentStatus === "pending"
+      ) {
+        throw new BadRequestException(
+          "Please collect the cash payment from the customer and mark the payment as Paid before completing delivery.",
+        );
+      }
+
       if (dto.order_status === "cancelled") {
         await this.restoreOrderStock(manager, order);
       }
