@@ -273,13 +273,9 @@ function statusBadgeClasses(status: OrderStatus) {
     case 'processing':
       return 'bg-[#F3F8EE] text-[#245B3C] border-[#D3E3CB]';
     case 'confirmed':
-<<<<<<< HEAD
-      return 'bg-[#FEF3C7]/70 text-[#92400E] border-[#B45309]/20';
+      return 'bg-[#FCF7E8] text-[#8A5A12] border-[#EEDBB0]';
     case 'cancellation_requested':
       return 'bg-[#FEF3C7] text-[#B45309] border-[#D97706]/30';
-=======
-      return 'bg-[#FCF7E8] text-[#8A5A12] border-[#EEDBB0]';
->>>>>>> 3a51a26 (Add api releted things and feature)
     case 'cancelled':
       return 'bg-[#FDF2F2] text-[#B42318] border-[#F3D1CE]';
     default:
@@ -1277,22 +1273,13 @@ export default function CustomerDashboard({
                       <table className="w-full min-w-[640px] text-left text-[13px]">
                         <thead className="border-b border-[#E5EBE2] bg-[#F5F8F2]/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#829084]">
                           <tr>
-<<<<<<< HEAD
-                            <th className="px-6 py-3.5">Order ID</th>
-                            <th className="px-4 py-3.5">Date</th>
-                            <th className="px-4 py-3.5">Items</th>
-                            <th className="px-4 py-3.5">Total</th>
-                            <th className="px-4 py-3.5">Status</th>
-                            <th className="px-4 py-3.5">Cancellation</th>
-                            <th className="px-6 py-3.5 text-right">Action</th>
-=======
                             <th className="px-6 py-3">Order ID</th>
                             <th className="px-4 py-3">Date</th>
                             <th className="px-4 py-3">Items</th>
                             <th className="px-4 py-3">Total</th>
                             <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Cancellation</th>
                             <th className="px-6 py-3 text-right">Action</th>
->>>>>>> 3a51a26 (Add api releted things and feature)
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E5EBE2]">
@@ -1317,11 +1304,7 @@ export default function CustomerDashboard({
                                 </td>
                                 <td className="px-4 py-3.5">
                                   <span
-<<<<<<< HEAD
-                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${statusBadgeClasses(status)}`}
-=======
                                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${statusBadgeClasses(status)}`}
->>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
                                     {formatOrderStatusLabel(status)}
                                   </span>
@@ -1338,13 +1321,8 @@ export default function CustomerDashboard({
                                 <td className="px-6 py-3.5 text-right">
                                   <button
                                     type="button"
-<<<<<<< HEAD
                                     onClick={() => handleOpenOrderDetails(order)}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#193F2D]/15 px-3.5 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#F5F8F2]"
-=======
-                                    onClick={() => setSelectedOrder(order)}
                                     className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E5EBE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/40 hover:bg-[#F5F8F2]"
->>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
                                     <Eye size={12} />
                                     View Details
@@ -1547,22 +1525,13 @@ export default function CustomerDashboard({
                       <table className="w-full min-w-[640px] text-left text-[13px]">
                         <thead className="border-b border-[#E5EBE2] bg-[#F5F8F2]/80 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#829084]">
                           <tr>
-<<<<<<< HEAD
-                            <th className="px-6 py-3.5">Order ID</th>
-                            <th className="px-4 py-3.5">Date</th>
-                            <th className="px-4 py-3.5">Items</th>
-                            <th className="px-4 py-3.5">Total</th>
-                            <th className="px-4 py-3.5">Status</th>
-                            <th className="px-4 py-3.5">Cancellation</th>
-                            <th className="px-6 py-3.5 text-right">Action</th>
-=======
                             <th className="px-6 py-3">Order ID</th>
                             <th className="px-4 py-3">Date</th>
                             <th className="px-4 py-3">Items</th>
                             <th className="px-4 py-3">Total</th>
                             <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Cancellation</th>
                             <th className="px-6 py-3 text-right">Action</th>
->>>>>>> 3a51a26 (Add api releted things and feature)
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E5EBE2]">
@@ -1587,11 +1556,7 @@ export default function CustomerDashboard({
                                 </td>
                                 <td className="px-4 py-3.5">
                                   <span
-<<<<<<< HEAD
-                                    className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${statusBadgeClasses(status)}`}
-=======
                                     className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize ${statusBadgeClasses(status)}`}
->>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
                                     {formatOrderStatusLabel(status)}
                                   </span>
@@ -1608,13 +1573,8 @@ export default function CustomerDashboard({
                                 <td className="px-6 py-3.5 text-right">
                                   <button
                                     type="button"
-<<<<<<< HEAD
                                     onClick={() => handleOpenOrderDetails(order)}
-                                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#193F2D]/15 px-3.5 py-1.5 text-xs font-bold text-[#193F2D] transition hover:border-[#245B3C] hover:bg-[#F5F8F2]"
-=======
-                                    onClick={() => setSelectedOrder(order)}
                                     className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E5EBE2] bg-white px-3 py-1.5 text-xs font-semibold text-[#193F2D] transition-colors hover:border-[#245B3C]/40 hover:bg-[#F5F8F2]"
->>>>>>> 3a51a26 (Add api releted things and feature)
                                   >
                                     <Eye size={12} />
                                     View Details
@@ -1862,18 +1822,13 @@ export default function CustomerDashboard({
                   : { opacity: 0, y: 12, scale: 0.98 }
               }
               animate={{ opacity: 1, y: 0, scale: 1 }}
-<<<<<<< HEAD
-              exit={{ opacity: 0, y: 14, scale: 0.97 }}
-              className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl bg-white p-5 shadow-2xl sm:p-7"
-=======
               exit={
                 prefersReducedMotion
                   ? { opacity: 0 }
                   : { opacity: 0, y: 10, scale: 0.98 }
               }
               transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
-              className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-xl sm:p-7"
->>>>>>> 3a51a26 (Add api releted things and feature)
+              className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto overflow-x-hidden rounded-2xl border border-[#E5EBE2] bg-white p-6 shadow-xl sm:p-7"
             >
               {(() => {
                 const status = normalizeStatus(selectedOrder.order_status);

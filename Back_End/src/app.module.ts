@@ -1,4 +1,3 @@
-
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { PostgresDatabaseProviderModule } from "./providers/database/postgres/provider.module";
@@ -14,14 +13,11 @@ import { ProductModule } from "./modules/products/products.module";
 import { AddressModule } from "./modules/addresse/address.module";
 import { CategoryModule } from "./modules/category/category.module";
 import { AuthModule } from "./modules/auth/auth.module";
-<<<<<<< HEAD
 import { UploadsModule } from "./modules/uploads/uploads.module";
 import { TinyPlatesModule } from "./modules/tiny-plates/tiny-plates.module";
 import { MealPlansModule } from "./modules/meal-plans/meal-plans.module";
 import { ShoppingListsModule } from "./modules/shopping-lists/shopping-lists.module";
-=======
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
->>>>>>> origin/test
 
 @Module({
   imports: [
@@ -54,14 +50,11 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module";
     TestModule,
     OrdersModule,
     CartsModule,
-<<<<<<< HEAD
     UploadsModule,
     TinyPlatesModule,
     MealPlansModule,
     ShoppingListsModule,
-=======
-    DashboardModule
->>>>>>> origin/test
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],
