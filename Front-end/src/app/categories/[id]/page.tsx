@@ -1,6 +1,12 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Package } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/auth-server';
+import {
+  FloatingBreadcrumb,
+  ImageReveal,
+  InteractiveEmptyState,
+} from '@/components/motion/MotionPrimitives';
 
 export const instant = false;
 
@@ -58,12 +64,15 @@ export default async function CategoryProductsPage({
   return (
     <main className="min-h-screen py-12">
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <Link
-          href="/categories"
-          className="mb-5 inline-block text-sm text-gray-500 hover:text-green-600"
-        >
-          ← All Categories
-        </Link>
+        <div className="mb-5">
+          <FloatingBreadcrumb
+            items={[
+              { label: 'Home', href: '/' },
+              { label: 'Categories', href: '/categories' },
+              { label: selectedCategory.name },
+            ]}
+          />
+        </div>
 
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-text-heading">
@@ -76,29 +85,36 @@ export default async function CategoryProductsPage({
         </div>
 
         {filteredProducts.length === 0 ? (
-          <p className="py-12 text-center text-gray-500">
-            No products found in this category.
-          </p>
+          <InteractiveEmptyState
+            icon={<Package size={32} />}
+            title="No products in this category"
+            description="Check back soon or browse other fresh categories."
+            action={
+              <Link
+                href="/products"
+                className="inline-flex items-center rounded-full bg-brand-teal px-5 py-2.5 text-xs font-bold text-white transition hover:bg-brand-teal-hover"
+              >
+                Browse All Products
+              </Link>
+            }
+          />
         ) : (
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
             {filteredProducts.map((product) => (
               <Link
                 key={product.id}
                 href={`/products/${product.id}`}
-                className="group block overflow-hidden rounded-xl border border-gray-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                className="group block overflow-hidden rounded-xl border border-gray-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:rounded-2xl hover:border-brand-teal/40 hover:shadow-lg"
               >
                 <div className="relative aspect-square overflow-hidden bg-gray-50">
-                  {product.image_url ? (
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-gray-400">
-                      No image
-                    </div>
-                  )}
+                  <ImageReveal
+                    src={product.image_url}
+                    alt={product.name}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    fallback={
+                      <span className="text-gray-400">No image</span>
+                    }
+                  />
                 </div>
 
                 <div className="p-4">

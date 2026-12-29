@@ -38,6 +38,8 @@ import Swal from 'sweetalert2';
 import type { ServerSessionUser } from '@/lib/auth-server';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 import { notify } from '@/components/ui/ToastProvider';
+import { HoldToConfirmButton } from '@/components/motion/MotionPrimitives';
+import { SPRING_FLUID, SPRING_SNAPPY } from '@/lib/motion';
 import {
   addMatchedProductToCart,
   fetchStoreProducts,
@@ -960,12 +962,20 @@ export default function CustomerDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => switchSection(item.id)}
-                className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors ${
+                className={`relative isolate flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[#193F2D] text-white'
+                    ? 'text-white'
                     : 'text-[#314739] hover:bg-[#F5F8F2] hover:text-[#193F2D]'
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="dashboard-tab-glide"
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 rounded-xl bg-[#193F2D] shadow-sm"
+                  />
+                )}
                 <Icon
                   size={16}
                   strokeWidth={2}
@@ -997,12 +1007,20 @@ export default function CustomerDashboard({
                 key={item.id}
                 type="button"
                 onClick={() => switchSection(item.id)}
-                className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors ${
+                className={`relative isolate flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-semibold transition-colors ${
                   active
-                    ? 'bg-[#193F2D] text-white'
+                    ? 'text-white'
                     : 'text-[#314739] hover:bg-[#F5F8F2] hover:text-[#193F2D]'
                 }`}
               >
+                {active && (
+                  <motion.span
+                    layoutId="dashboard-tab-glide"
+                    transition={SPRING_SNAPPY}
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 rounded-xl bg-[#193F2D] shadow-sm"
+                  />
+                )}
                 <Icon
                   size={16}
                   strokeWidth={2}
@@ -1758,15 +1776,16 @@ export default function CustomerDashboard({
                               <Pencil size={11} />
                               Edit
                             </button>
-                            <button
-                              type="button"
+                            <HoldToConfirmButton
                               disabled={busy}
-                              onClick={() => handleDeleteAddress(address.id)}
+                              holdDurationMs={1000}
+                              ariaLabel={`Hold to delete address for ${address.full_name}`}
+                              onConfirm={() => handleDeleteAddress(address.id)}
                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#F3D1CE] bg-[#FDF2F2] px-2.5 py-1.5 text-[11px] font-semibold text-[#B42318] transition-colors hover:bg-[#FCE4E4] disabled:opacity-50"
                             >
                               <Trash2 size={11} />
-                              Delete
-                            </button>
+                              <span>Hold to Delete</span>
+                            </HoldToConfirmButton>
                           </div>
                         </article>
                       );
@@ -1858,18 +1877,25 @@ export default function CustomerDashboard({
                       </button>
                     </div>
 
-                    {/* Order Progress */}
+                    {/* Order Progress — Delivery Route Reveal + Order Status Morph */}
                     <div className="mt-5 rounded-2xl bg-[#F5F8F2] p-4">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#193F2D]">
                           <Truck size={14} className="text-[#245B3C]" />
                           Order Progress
                         </span>
-                        <span
-                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusBadgeClasses(status)}`}
-                        >
-                          {formatOrderStatusLabel(status)}
-                        </span>
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.span
+                            key={status}
+                            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.9 }}
+                            transition={SPRING_SNAPPY}
+                            className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold ${statusBadgeClasses(status)}`}
+                          >
+                            {formatOrderStatusLabel(status)}
+                          </motion.span>
+                        </AnimatePresence>
                       </div>
 
                       {status === 'cancelled' ? (
@@ -1886,29 +1912,59 @@ export default function CustomerDashboard({
                           paused while an admin reviews your request.
                         </p>
                       ) : (
-                        <div className="mt-4 grid grid-cols-5 gap-1.5">
-                          {PROGRESS_STEPS.map((step, i) => {
-                            const reached =
-                              progressIndex >= 0 && i <= progressIndex;
-                            return (
-                              <div key={step} className="text-center">
-                                <div
-                                  className={`h-2 rounded-full ${
-                                    reached ? 'bg-[#245B3C]' : 'bg-[#193F2D]/15'
-                                  }`}
-                                />
-                                <p
-                                  className={`mt-1.5 text-[10px] font-bold capitalize ${
-                                    reached
-                                      ? 'text-[#193F2D]'
-                                      : 'text-[#829084]'
-                                  }`}
-                                >
-                                  {step}
-                                </p>
-                              </div>
-                            );
-                          })}
+                        <div className="mt-4">
+                          {/* Animated delivery route track */}
+                          <div className="relative mx-3 mb-2 h-1.5 overflow-hidden rounded-full bg-[#193F2D]/12">
+                            <motion.div
+                              initial={prefersReducedMotion ? false : { scaleX: 0 }}
+                              animate={{
+                                scaleX:
+                                  progressIndex < 0
+                                    ? 0
+                                    : progressIndex / (PROGRESS_STEPS.length - 1),
+                              }}
+                              transition={SPRING_FLUID}
+                              className="h-full w-full origin-left rounded-full bg-gradient-to-r from-[#245B3C] to-[#00BFA6]"
+                            />
+                          </div>
+                          <div className="grid grid-cols-5 gap-1.5">
+                            {PROGRESS_STEPS.map((step, i) => {
+                              const reached =
+                                progressIndex >= 0 && i <= progressIndex;
+                              const isCurrent = progressIndex === i;
+                              return (
+                                <div key={step} className="flex flex-col items-center text-center">
+                                  <span
+                                    className={`relative -mt-[14px] flex h-4 w-4 items-center justify-center rounded-full border-2 transition-colors ${
+                                      reached
+                                        ? 'border-[#245B3C] bg-[#245B3C]'
+                                        : 'border-[#193F2D]/20 bg-white'
+                                    }`}
+                                  >
+                                    {isCurrent && !prefersReducedMotion && (
+                                      <motion.span
+                                        animate={{ scale: [1, 1.9, 1], opacity: [0.65, 0, 0.65] }}
+                                        transition={{ duration: 1.8, repeat: Infinity }}
+                                        className="absolute inset-0 rounded-full bg-[#00BFA6]"
+                                      />
+                                    )}
+                                    {reached && (
+                                      <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                                    )}
+                                  </span>
+                                  <p
+                                    className={`mt-2 text-[10px] font-bold capitalize ${
+                                      reached
+                                        ? 'text-[#193F2D]'
+                                        : 'text-[#829084]'
+                                    }`}
+                                  >
+                                    {step}
+                                  </p>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>

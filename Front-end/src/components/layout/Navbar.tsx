@@ -26,6 +26,11 @@ import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 
 import { getCartCount, subscribeToCartUpdates } from '@/lib/cart';
+import { CART_BOUNCE_EVENT } from '@/components/motion/CartFlightProvider';
+import { MagneticElement } from '@/components/motion/MotionPrimitives';
+import LiquidMegaMenu from '@/components/motion/LiquidMegaMenu';
+import SpotlightSearch from '@/components/motion/SpotlightSearch';
+import { SPRING_SNAPPY } from '@/lib/motion';
 
 const navLinks = [
   { label: 'Home', href: '/', icon: Home },
@@ -70,8 +75,15 @@ export default function Navbar() {
   const [announcementIdx, setAnnouncementIdx] = useState(0);
   const [isFading, setIsFading] = useState(false);
 
-  // Cart quantity
+  // Cart quantity & bounce
   const [cartCount, setCartCount] = useState(0);
+  const [cartBounceKey, setCartBounceKey] = useState(0);
+
+  // Scroll-aware header, mega menu & spotlight search
+  const [scrolled, setScrolled] = useState(false);
+  const [megaOpen, setMegaOpen] = useState(false);
+  const [spotlightOpen, setSpotlightOpen] = useState(false);
+  const megaTimerRef = useRef<number | null>(null);
 
   // Firebase authentication state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -178,7 +190,7 @@ export default function Navbar() {
     }
   }, []);
 
-  // Listen for cart updates and auth state changes
+  // Listen for cart updates, cart bounce, and auth state changes
   useEffect(() => {
     refreshCartCount();
 
@@ -186,8 +198,37 @@ export default function Navbar() {
       refreshCartCount();
     });
 
-    return unsubscribe;
+    const handleBounce = () => {
+      setCartBounceKey((k) => k + 1);
+    };
+
+    window.addEventListener(CART_BOUNCE_EVENT, handleBounce);
+
+    return () => {
+      unsubscribe();
+      window.removeEventListener(CART_BOUNCE_EVENT, handleBounce);
+    };
   }, [refreshCartCount, currentUser]);
+
+  // Scroll-aware navbar state
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Global Cmd/Ctrl+K shortcut for Spotlight Search
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSpotlightOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Close account dropdown when clicking outside or pressing Escape
   useEffect(() => {
@@ -255,6 +296,7 @@ export default function Navbar() {
   useEffect(() => {
     setSidebarOpen(false);
     setAccountMenuOpen(false);
+    setMegaOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -290,7 +332,13 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-50 w-full overflow-x-clip border-b border-border-subtle bg-card-surface/95 shadow-[0_8px_30px_var(--shadow-brand)] backdrop-blur-md">
+      <header
+        className={`sticky top-0 z-50 w-full overflow-x-clip border-b transition-[background-color,box-shadow,border-color] duration-300 backdrop-blur-md ${
+          scrolled
+            ? 'border-border-subtle bg-card-surface/98 shadow-[0_14px_38px_var(--shadow-brand-md)]'
+            : 'border-border-subtle/80 bg-card-surface/92 shadow-[0_8px_30px_var(--shadow-brand)]'
+        }`}
+      >
         {/* Announcement Bar */}
         <div className="relative overflow-hidden bg-gradient-to-r from-text-heading via-brand-teal-hover to-brand-teal px-3 py-2 text-white sm:px-4">
           <div
@@ -310,7 +358,11 @@ export default function Navbar() {
         </div>
 
         {/* Main Navbar */}
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 py-2.5 sm:gap-3 sm:px-6 sm:py-3.5 lg:gap-4 lg:px-8">
+        <div
+          className={`mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 transition-[padding] duration-300 sm:gap-3 sm:px-6 lg:gap-4 lg:px-8 ${
+            scrolled ? 'py-2 sm:py-2.5' : 'py-2.5 sm:py-3.5'
+          }`}
+        >
           {/* Logo */}
           <Link
             href="/"
@@ -325,52 +377,91 @@ export default function Navbar() {
           </Link>
 
           {/* Desktop Navigation */}
-          <nav
-            ref={navRef}
-            aria-label="Main navigation"
-            className="relative hidden shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-page-bg p-1.5 shadow-[inset_0_1px_2px_var(--shadow-brand)] lg:flex"
+          <div
+            className="relative hidden shrink-0 lg:block"
+            onMouseLeave={() => {
+              megaTimerRef.current = window.setTimeout(() => setMegaOpen(false), 140);
+            }}
+            onMouseEnter={() => {
+              if (megaTimerRef.current) {
+                window.clearTimeout(megaTimerRef.current);
+                megaTimerRef.current = null;
+              }
+            }}
           >
-            <span
-              aria-hidden="true"
-              style={{
-                transform: `translateX(${pillStyle.left}px)`,
-                width: `${pillStyle.width}px`,
-                opacity: pillStyle.opacity,
-              }}
-              className="pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-brand-teal shadow-[0_4px_12px_var(--shadow-teal)] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            <nav
+              ref={navRef}
+              aria-label="Main navigation"
+              className="relative flex shrink-0 items-center gap-1 rounded-full border border-border-subtle bg-page-bg p-1.5 shadow-[inset_0_1px_2px_var(--shadow-brand)]"
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  transform: `translateX(${pillStyle.left}px)`,
+                  width: `${pillStyle.width}px`,
+                  opacity: pillStyle.opacity,
+                }}
+                className="pointer-events-none absolute bottom-1.5 left-0 top-1.5 rounded-full bg-brand-teal shadow-[0_4px_12px_var(--shadow-teal)] transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              />
+
+              {visibleNavLinks.map((link, index) => {
+                const active = isActive(link.href);
+                const isCategories = link.href === '/categories';
+
+                return (
+                  <MagneticElement key={link.label} strength={0.14} maxOffset={4}>
+                    <Link
+                      ref={(el) => {
+                        linkRefs.current[index] = el;
+                      }}
+                      href={link.href}
+                      onMouseEnter={() => {
+                        if (isCategories) setMegaOpen(true);
+                        else setMegaOpen(false);
+                      }}
+                      onFocus={() => {
+                        if (isCategories) setMegaOpen(true);
+                      }}
+                      aria-expanded={isCategories ? megaOpen : undefined}
+                      aria-haspopup={isCategories ? 'menu' : undefined}
+                      className={`relative z-10 inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-bold tracking-wide transition-colors duration-300 xl:px-4 ${
+                        active
+                          ? 'text-white'
+                          : 'text-text-heading hover:text-brand-teal'
+                      }`}
+                    >
+                      <span>{link.label}</span>
+                      {isCategories && (
+                        <ChevronDown
+                          size={13}
+                          className={`transition-transform duration-200 ${
+                            megaOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      )}
+                    </Link>
+                  </MagneticElement>
+                );
+              })}
+            </nav>
+
+            <LiquidMegaMenu
+              open={megaOpen}
+              onClose={() => setMegaOpen(false)}
             />
+          </div>
 
-            {visibleNavLinks.map((link, index) => {
-              const active = isActive(link.href);
-
-              return (
-                <Link
-                  key={link.label}
-                  ref={(el) => {
-                    linkRefs.current[index] = el;
-                  }}
-                  href={link.href}
-                  className={`relative z-10 whitespace-nowrap rounded-full px-3 py-2 text-[13px] font-bold tracking-wide transition-colors duration-300 xl:px-4 ${
-                    active
-                      ? 'text-white'
-                      : 'text-text-heading hover:text-brand-teal'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Desktop Search */}
+          {/* Desktop Search (Search Expand + Spotlight trigger) */}
           <form
             action="/products"
             onSubmit={handleSearchSubmit}
-            className="group hidden h-10 min-w-[160px] max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg pl-3.5 pr-1 transition-all duration-300 focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[290px]"
+            className="group hidden h-10 min-w-[160px] max-w-[260px] flex-1 items-center rounded-full border border-border-subtle bg-page-bg pl-3.5 pr-1 transition-all duration-300 focus-within:max-w-[330px] focus-within:border-brand-teal focus-within:bg-card-surface focus-within:shadow-[0_0_0_4px_rgba(15,118,110,0.12)] md:flex xl:max-w-[290px]"
           >
             <button
-              type="submit"
-              aria-label="Search products"
+              type="button"
+              onClick={() => setSpotlightOpen(true)}
+              aria-label="Open spotlight search"
+              title="Search (Ctrl+K)"
               className="flex shrink-0 cursor-pointer items-center justify-center text-brand-teal transition-colors duration-300 hover:text-brand-teal-hover"
             >
               <Search size={16} />
@@ -381,10 +472,26 @@ export default function Navbar() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.currentTarget.blur();
+                }
+              }}
               aria-label="Search products"
               placeholder="Search groceries..."
               className="w-full min-w-0 bg-transparent px-2 text-xs font-medium text-text-body outline-none placeholder:text-text-secondary lg:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
+
+            {!searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSpotlightOpen(true)}
+                aria-label="Open quick search overlay"
+                className="mr-1 hidden shrink-0 cursor-pointer rounded-md border border-border-subtle bg-card-surface px-1.5 py-0.5 text-[10px] font-bold text-text-secondary transition hover:border-brand-teal hover:text-brand-teal xl:inline-block"
+              >
+                ⌘K
+              </button>
+            )}
 
             {searchQuery && (
               <button
@@ -414,24 +521,41 @@ export default function Navbar() {
           {/* Action Buttons */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Cart */}
-            <Link
-              href="/cart"
-              aria-label={`Shopping cart, ${cartCount} items`}
-              className="group relative flex h-9 items-center gap-1.5 rounded-full bg-brand-teal px-2.5 text-white shadow-[0_4px_14px_var(--shadow-teal)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal-hover hover:shadow-[0_6px_18px_var(--shadow-teal-lg)] sm:h-10 sm:gap-2 sm:px-4"
-            >
-              <ShoppingBag size={17} strokeWidth={2.2} />
-
-              <span className="hidden text-sm font-bold tracking-wide sm:inline">
-                Cart
-              </span>
-
-              <span
-                key={cartCount}
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card-surface px-1 text-[11px] font-black text-brand-teal shadow-2xs transition-transform duration-200 sm:px-1.5"
+            <MagneticElement strength={0.18} maxOffset={5}>
+              <motion.div
+                key={`cart-bounce-${cartBounceKey}-${cartCount}`}
+                initial={cartBounceKey > 0 || cartCount > 0 ? { scale: 1 } : false}
+                animate={
+                  cartBounceKey > 0
+                    ? { scale: [1, 1.14, 0.94, 1.04, 1] }
+                    : { scale: 1 }
+                }
+                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
               >
-                {cartCount}
-              </span>
-            </Link>
+                <Link
+                  href="/cart"
+                  data-cart-target="true"
+                  aria-label={`Shopping cart, ${cartCount} items`}
+                  className="group relative flex h-9 items-center gap-1.5 rounded-full bg-brand-teal px-2.5 text-white shadow-[0_4px_14px_var(--shadow-teal)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-brand-teal-hover hover:shadow-[0_6px_18px_var(--shadow-teal-lg)] sm:h-10 sm:gap-2 sm:px-4"
+                >
+                  <ShoppingBag size={17} strokeWidth={2.2} />
+
+                  <span className="hidden text-sm font-bold tracking-wide sm:inline">
+                    Cart
+                  </span>
+
+                  <motion.span
+                    key={cartCount}
+                    initial={{ scale: 0.72, opacity: 0.7 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={SPRING_SNAPPY}
+                    className="flex h-5 min-w-5 items-center justify-center rounded-full bg-card-surface px-1 text-[11px] font-black text-brand-teal shadow-2xs sm:px-1.5"
+                  >
+                    {cartCount}
+                  </motion.span>
+                </Link>
+              </motion.div>
+            </MagneticElement>
 
             {/* Account: Login button or profile dropdown */}
             {!authLoading && (
@@ -584,6 +708,12 @@ export default function Navbar() {
           </form>
         </div>
       </header>
+
+      <SpotlightSearch
+        open={spotlightOpen}
+        onClose={() => setSpotlightOpen(false)}
+        initialQuery={searchQuery}
+      />
 
       {/* Mobile Sidebar */}
       {mounted &&

@@ -16,6 +16,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { notify } from '@/components/ui/ToastProvider';
+import { syncGuestCartToServer } from '@/lib/cart';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -96,6 +97,19 @@ export default function LoginPage() {
     }
 
     return null;
+  };
+
+  // Sync guest cart into the authenticated PostgreSQL cart before redirecting
+  const syncCartAfterLogin = async (role: string) => {
+    if (role !== 'customer' && role !== 'super_admin') return;
+
+    const syncResult = await syncGuestCartToServer();
+    if (syncResult.failedItems.length > 0) {
+      const firstError = syncResult.failedItems[0];
+      notify.warning(
+        `Some cart items could not be synced automatically (${firstError.item.name}: ${firstError.message}). They are still saved in your cart.`,
+      );
+    }
   };
 
   // ROLE-BASED REDIRECTION
@@ -183,12 +197,13 @@ export default function LoginPage() {
         return;
       }
 
-      // STEP 5: Role-based redirect
+      // STEP 5: Sync guest cart, then role-based redirect
       if (!data.user?.role) {
         setError('Unable to retrieve your account role.');
         return;
       }
 
+      await syncCartAfterLogin(data.user.role);
       redirectByRole(data.user.role);
     } catch (error: unknown) {
       console.error('Email/password login error:', error);
@@ -285,6 +300,7 @@ export default function LoginPage() {
 
       const response = await fetch('/api/auth/google', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${idToken}`,
@@ -309,6 +325,7 @@ export default function LoginPage() {
 
       console.log('Google login successful:', data.user);
 
+      await syncCartAfterLogin(data.user.role);
       redirectByRole(data.user.role);
     } catch (error: unknown) {
       console.error('Google sign-in error:', error);

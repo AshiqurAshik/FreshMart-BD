@@ -5,16 +5,25 @@ import Link from 'next/link';
 import {
   ArrowLeft,
   Check,
-  Minus,
-  Plus,
   ShoppingCart,
   Truck,
   ShieldCheck,
-  RefreshCw,
   Package,
 } from 'lucide-react';
 
 import { getCartItems, replaceCartItems, type CartItem } from '@/lib/cart';
+import { useWishlist } from '@/lib/wishlist';
+import { notify } from '@/components/ui/ToastProvider';
+import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
+import {
+  FloatingBreadcrumb,
+  ImageReveal,
+  LiquidHeartButton,
+  PriceFlip,
+  ProgressButton,
+  QuantitySpring,
+  TiltCard,
+} from '@/components/motion/MotionPrimitives';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 
 type Product = {
@@ -52,6 +61,7 @@ export default function ProductDetailsPage({
   const [added, setAdded] = useState(false);
   const [cartMessage, setCartMessage] = useState('');
   const [cartError, setCartError] = useState('');
+  const wishlist = useWishlist();
 
   useEffect(() => {
     params.then((value) => setSlug(value.slug));
@@ -103,7 +113,7 @@ export default function ProductDetailsPage({
     setQuantity((current) => Math.min(product.stock, current + 1));
   };
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (sourceEl?: HTMLElement | null) => {
     if (!product || isOutOfStock || adding) return;
 
     setAdding(true);
@@ -168,6 +178,7 @@ export default function ProductDetailsPage({
         window.dispatchEvent(new Event('freshmart-cart-updated'));
       }
 
+      triggerCartFlight(sourceEl, product.image_url);
       setAdded(true);
       setCartMessage('Product added to your cart successfully.');
     } catch (err) {
@@ -225,39 +236,32 @@ export default function ProductDetailsPage({
   return (
     <main className="min-h-screen bg-page-bg">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Premium Back Navigation */}
-        <div className="mb-8">
+        {/* Floating Breadcrumb */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <FloatingBreadcrumb
+            items={[
+              { label: 'Home', href: '/' },
+              { label: 'Products', href: '/products' },
+              ...(product.category?.name
+                ? [
+                    {
+                      label: product.category.name,
+                      href: `/categories/${product.category.id}`,
+                    },
+                  ]
+                : []),
+              { label: product.name },
+            ]}
+          />
+
           <Link
             href="/products"
-            className="
-      group inline-flex items-center gap-3
-      rounded-full border border-brand-teal/15
-      bg-card-surface py-2 pl-2 pr-5
-      text-sm font-semibold text-brand-teal
-      shadow-sm backdrop-blur-md
-      transition-all duration-300
-      hover:-translate-x-1
-      hover:border-brand-teal
-      hover:bg-brand-teal
-      hover:text-white
-      hover:shadow-lg hover:shadow-brand-teal/20
-    "
+            className="group inline-flex items-center gap-2 rounded-full border border-brand-teal/15 bg-card-surface py-1.5 pl-1.5 pr-4 text-xs font-semibold text-brand-teal shadow-sm transition-all duration-300 hover:-translate-x-0.5 hover:border-brand-teal hover:bg-brand-teal hover:text-white"
           >
-            <span
-              className="
-        flex h-9 w-9 items-center justify-center
-        rounded-full bg-soft-aqua
-        transition-all duration-300
-        group-hover:bg-white/20
-      "
-            >
-              <ArrowLeft
-                size={17}
-                className="transition-transform duration-300 group-hover:-translate-x-1"
-              />
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-soft-aqua transition-colors group-hover:bg-white/20">
+              <ArrowLeft size={14} />
             </span>
-
-            <span className="tracking-wide">Back to Products</span>
+            <span>Back</span>
           </Link>
         </div>
 
@@ -265,31 +269,57 @@ export default function ProductDetailsPage({
         <section className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-2 lg:gap-12">
           {/* Product Images */}
           <div className="flex min-w-0 flex-col">
-            <div className="relative h-[420px] overflow-hidden rounded-3xl border border-border-subtle bg-card-surface sm:h-[500px] lg:h-[620px]">
-              {selectedImage ? (
-                <img
+            <TiltCard maxTilt={4} glare={false} className="rounded-3xl">
+              <div className="relative h-[420px] overflow-hidden rounded-3xl border border-border-subtle bg-card-surface sm:h-[500px] lg:h-[620px]">
+                <ImageReveal
                   src={selectedImage}
                   alt={product.name}
+                  loading="eager"
                   className="h-full w-full object-cover transition duration-700 hover:scale-105"
+                  fallback={<Package className="h-20 w-20 text-text-secondary/40" />}
                 />
-              ) : (
-                <div className="flex h-full items-center justify-center">
-                  <Package className="h-20 w-20 text-text-secondary/40" />
-                </div>
-              )}
 
-              {product.stock > 0 && (
-                <div className="absolute left-5 top-5 rounded-full border border-white/50 bg-white/90 px-4 py-2 text-xs font-bold text-brand-teal shadow-sm backdrop-blur-md">
-                  Available
-                </div>
-              )}
+                {product.stock > 0 && (
+                  <div className="absolute left-5 top-5 rounded-full border border-white/50 bg-white/90 px-4 py-2 text-xs font-bold text-brand-teal shadow-sm backdrop-blur-md">
+                    Available
+                  </div>
+                )}
 
-              {product.stock <= 0 && (
-                <div className="absolute left-5 top-5 rounded-full bg-red-500 px-4 py-2 text-xs font-bold text-white shadow-sm">
-                  Out of Stock
+                {product.stock <= 0 && (
+                  <div className="absolute left-5 top-5 rounded-full bg-red-500 px-4 py-2 text-xs font-bold text-white shadow-sm">
+                    Out of Stock
+                  </div>
+                )}
+
+                <div className="absolute right-5 top-5 z-10">
+                  <LiquidHeartButton
+                    active={wishlist.has(product.id)}
+                    label={
+                      wishlist.has(product.id)
+                        ? `Remove ${product.name} from wishlist`
+                        : `Save ${product.name} to wishlist`
+                    }
+                    onToggle={() => {
+                      const res = wishlist.toggle({
+                        id: product.id,
+                        name: product.name,
+                        price,
+                        unit: product.unit,
+                        brand: product.brand,
+                        image_url: product.image_url,
+                        stock: product.stock,
+                        category: product.category?.name ?? null,
+                      });
+                      notify.success(
+                        res.added
+                          ? `${product.name} saved to wishlist.`
+                          : `${product.name} removed from wishlist.`,
+                      );
+                    }}
+                  />
                 </div>
-              )}
-            </div>
+              </div>
+            </TiltCard>
 
             {/* Image Thumbnails */}
             {images.length > 1 && (
@@ -343,9 +373,10 @@ export default function ProductDetailsPage({
             {/* Price */}
             <div className="mt-7 border-b border-border-subtle pb-6">
               <div className="flex flex-wrap items-end gap-3">
-                <span className="text-4xl font-bold tracking-tight text-brand-teal">
-                  ৳{price.toLocaleString('en-BD')}
-                </span>
+                <PriceFlip
+                  value={price}
+                  className="text-4xl font-bold tracking-tight text-brand-teal"
+                />
 
                 <span className="pb-1 text-base text-text-secondary">
                   / {product.unit}
@@ -385,70 +416,42 @@ export default function ProductDetailsPage({
               </p>
 
               <div className="flex flex-wrap items-center gap-4">
-                <div className="flex h-12 items-center overflow-hidden rounded-xl border border-border-subtle bg-card-surface">
-                  <button
-                    type="button"
-                    onClick={decreaseQuantity}
-                    disabled={quantity <= 1}
-                    className="flex h-full w-12 items-center justify-center text-text-heading transition hover:bg-soft-aqua disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label="Decrease quantity"
-                  >
-                    <Minus size={17} />
-                  </button>
+                <QuantitySpring
+                  value={quantity}
+                  min={1}
+                  max={Math.max(1, product.stock)}
+                  disabled={isOutOfStock}
+                  onDecrement={decreaseQuantity}
+                  onIncrement={increaseQuantity}
+                />
 
-                  <span className="min-w-12 text-center font-bold text-text-heading">
-                    {quantity}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={increaseQuantity}
-                    disabled={quantity >= product.stock}
-                    className="flex h-full w-12 items-center justify-center text-text-heading transition hover:bg-soft-aqua disabled:cursor-not-allowed disabled:opacity-40"
-                    aria-label="Increase quantity"
-                  >
-                    <Plus size={17} />
-                  </button>
-                </div>
-
-                <span className="text-sm text-text-secondary">
-                  Total:{' '}
-                  <span className="font-bold text-text-heading">
-                    ৳{(price * quantity).toLocaleString('en-BD')}
-                  </span>
+                <span className="inline-flex items-center gap-1.5 text-sm text-text-secondary">
+                  <span>Total:</span>
+                  <PriceFlip
+                    value={price * quantity}
+                    className="font-bold text-text-heading"
+                  />
                 </span>
               </div>
             </div>
 
-            {/* Premium Add to Cart Button */}
+            {/* Premium Add to Cart Button (Button to Progress + Flight) */}
             <div className="mt-7">
-              <button
+              <ProgressButton
                 type="button"
-                onClick={handleAddToCart}
-                disabled={isOutOfStock || adding}
-                className="group relative flex h-14 w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-[#087F5B] via-[#07966E] to-[#0AA77B] px-6 text-base font-bold text-white shadow-[0_8px_24px_rgba(8,127,91,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(8,127,91,0.32)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <span className="absolute inset-0 translate-x-[-120%] bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-[120%]" />
-
-                <span className="relative flex items-center gap-3">
-                  {adding ? (
-                    <>
-                      <RefreshCw size={20} className="animate-spin" />
-                      Adding to Cart...
-                    </>
-                  ) : added ? (
-                    <>
-                      <Check size={20} />
-                      Added to Cart
-                    </>
-                  ) : (
-                    <>
-                      <ShoppingCart size={20} />
-                      Add to Cart
-                    </>
-                  )}
-                </span>
-              </button>
+                state={adding ? 'loading' : added ? 'success' : 'idle'}
+                onClick={(e) => handleAddToCart(e.currentTarget)}
+                disabled={isOutOfStock}
+                loadingLabel="Adding to Cart..."
+                successLabel="Added to Cart"
+                idleContent={
+                  <>
+                    <ShoppingCart size={20} />
+                    <span>Add to Cart</span>
+                  </>
+                }
+                className="group h-14 w-full cursor-pointer rounded-2xl bg-gradient-to-r from-[#087F5B] via-[#07966E] to-[#0AA77B] px-6 text-base font-bold text-white shadow-[0_8px_24px_rgba(8,127,91,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_32px_rgba(8,127,91,0.32)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50"
+              />
 
               {cartMessage && (
                 <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-brand-teal/20 bg-soft-aqua p-3 text-sm text-brand-teal">

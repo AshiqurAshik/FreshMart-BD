@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useId } from "react";
-import { motion } from "framer-motion";
+import { useId, useRef } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import {
   ArrowRight,
   Clock,
@@ -10,12 +10,20 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { MagneticElement } from "@/components/motion/MotionPrimitives";
 
 export default function SpecialOffers() {
   const clipId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+  const imageY = useTransform(scrollYProgress, [0, 1], [-18, 18]);
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <section ref={sectionRef} className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       {/* Borderless Sculpted Banner with Ocean-Sky Wash */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -25,12 +33,24 @@ export default function SpecialOffers() {
         className="group relative overflow-hidden rounded-[2.4rem] border border-border-subtle bg-gradient-to-br from-soft-aqua via-page-bg to-soft-aqua shadow-[0_24px_56px_var(--shadow-brand-md)] transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-[0_30px_68px_var(--shadow-teal)]"
       >
         {/* Ambient Aqua & Teal Light Orbs */}
-        <div
+        <motion.div
           aria-hidden="true"
+          animate={
+            reduced
+              ? undefined
+              : { x: [0, 22, 0], y: [0, 14, 0], scale: [1, 1.06, 1] }
+          }
+          transition={{ duration: 14, repeat: Infinity, ease: "easeInOut" }}
           className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-brand-aqua/20 blur-3xl"
         />
-        <div
+        <motion.div
           aria-hidden="true"
+          animate={
+            reduced
+              ? undefined
+              : { x: [0, -18, 0], y: [0, -16, 0], scale: [1, 1.08, 1] }
+          }
+          transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }}
           className="pointer-events-none absolute -bottom-24 left-1/3 h-72 w-72 rounded-full bg-brand-teal/12 blur-3xl"
         />
 
@@ -94,20 +114,22 @@ export default function SpecialOffers() {
 
             {/* Primary CTA Button */}
             <div className="mt-6 flex flex-wrap items-center gap-4">
-              <Link
-                href="/products"
-                className="group/btn relative isolate inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-brand-teal px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_12px_26px_var(--shadow-teal)] transition-[transform,box-shadow] duration-300 ease-out hover:shadow-[0_16px_32px_var(--shadow-teal-lg)] active:scale-[0.97]"
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 -z-10 origin-left scale-x-0 bg-brand-teal-hover transition-transform duration-300 ease-out group-hover/btn:scale-x-100"
-                />
-                <span>Claim Weekly Offer</span>
-                <ArrowRight
-                  size={15}
-                  className="text-soft-aqua transition-transform duration-300 ease-out group-hover/btn:translate-x-1 group-hover/btn:text-white"
-                />
-              </Link>
+              <MagneticElement strength={0.2} maxOffset={6}>
+                <Link
+                  href="/products"
+                  className="group/btn relative isolate inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-brand-teal px-6 py-3.5 text-sm font-extrabold text-white shadow-[0_12px_26px_var(--shadow-teal)] transition-[transform,box-shadow] duration-300 ease-out hover:shadow-[0_16px_32px_var(--shadow-teal-lg)] active:scale-[0.97]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 origin-left scale-x-0 bg-brand-teal-hover transition-transform duration-300 ease-out group-hover/btn:scale-x-100"
+                  />
+                  <span>Claim Weekly Offer</span>
+                  <ArrowRight
+                    size={15}
+                    className="text-soft-aqua transition-transform duration-300 ease-out group-hover/btn:translate-x-1 group-hover/btn:text-white"
+                  />
+                </Link>
+              </MagneticElement>
 
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-text-secondary">
                 <Leaf size={13} className="text-brand-teal" />
@@ -131,16 +153,17 @@ export default function SpecialOffers() {
               </defs>
             </svg>
 
-            {/* Clipped Produce Photograph */}
+            {/* Clipped Produce Photograph with subtle scroll parallax */}
             <div
               style={{ clipPath: `url(#${clipId})` }}
               className="relative h-full w-full overflow-hidden bg-soft-aqua"
             >
-              <img
+              <motion.img
+                style={reduced ? undefined : { y: imageY }}
                 src="https://images.pexels.com/photos/1132047/pexels-photo-1132047.jpeg?auto=compress&cs=tinysrgb&w=1400"
                 alt="Colorful fresh market fruits and produce basket"
                 loading="lazy"
-                className="h-full w-full object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
+                className="h-[112%] w-full -translate-y-[6%] object-cover object-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
               />
               {/* Soft Vignette for Floating Card Legibility */}
               <div

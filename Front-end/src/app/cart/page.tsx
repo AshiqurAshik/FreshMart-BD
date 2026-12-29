@@ -6,14 +6,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ShoppingCart,
-  Plus,
-  Minus,
   Trash2,
   ArrowLeft,
   ArrowRight,
   ShoppingBag,
   Tag,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
@@ -23,7 +22,17 @@ import {
   getCartItems,
   updateCartQuantity,
   removeFromCart,
+  syncGuestCartToServer,
 } from '@/lib/cart';
+import { triggerCartBounce } from '@/components/motion/CartFlightProvider';
+import {
+  FloatingBreadcrumb,
+  InteractiveEmptyState,
+  MagneticElement,
+  PriceFlip,
+  QuantitySpring,
+} from '@/components/motion/MotionPrimitives';
+import { SPRING_TACTILE } from '@/lib/motion';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 
 type CartMode = 'loading' | 'guest' | 'account';
@@ -104,9 +113,22 @@ export default function Page() {
         credentials: 'include',
       });
 
-      const data: ApiCartResponse = await response.json();
+      let data: ApiCartResponse = await response.json();
 
       if (response.ok) {
+        if (getCartItems().length > 0) {
+          const syncResult = await syncGuestCartToServer();
+          if (syncResult.syncedCount > 0) {
+            const refreshedResponse = await fetch('/api/carts', {
+              method: 'GET',
+              cache: 'no-store',
+              credentials: 'include',
+            });
+            if (refreshedResponse.ok) {
+              data = await refreshedResponse.json();
+            }
+          }
+        }
         setItems(normalizeCartItems(data));
         setCartMode('account');
         return;
@@ -198,6 +220,7 @@ export default function Page() {
     if (cartMode === 'guest') {
       const updated = updateCartQuantity(id, newQuantity);
       setItems(updated);
+      triggerCartBounce();
       return;
     }
 
@@ -233,6 +256,7 @@ export default function Page() {
 
       await loadCart();
       window.dispatchEvent(new Event('freshmart-cart-updated'));
+      triggerCartBounce();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to update cart quantity.',
@@ -277,6 +301,7 @@ export default function Page() {
 
       await loadCart();
       window.dispatchEvent(new Event('freshmart-cart-updated'));
+      triggerCartBounce();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to remove product.',
@@ -293,12 +318,13 @@ export default function Page() {
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         {/* Page Heading */}
         <div className="mb-8">
-          <div className="mb-3 flex items-center gap-2 text-sm text-text-secondary">
-            <Link href="/" className="transition hover:text-brand-teal">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="font-medium text-brand-teal">Shopping Cart</span>
+          <div className="mb-4">
+            <FloatingBreadcrumb
+              items={[
+                { label: 'Home', href: '/' },
+                { label: 'Shopping Cart' },
+              ]}
+            />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -395,35 +421,19 @@ export default function Page() {
                         </div>
 
                         <div className="flex items-center justify-between gap-4 sm:justify-end">
-                          <div className="flex items-center gap-3 rounded-lg border border-border-subtle px-3 py-2">
-                            <button
-                              type="button"
-                              onClick={() => updateQuantity(item.id, -1)}
-                              disabled={busyItemIds.includes(item.id)}
-                              aria-label="Decrease quantity"
-                              className="text-text-heading transition hover:text-brand-teal disabled:opacity-40"
-                            >
-                              <Minus size={15} />
-                            </button>
+                          <QuantitySpring
+                            compact
+                            value={item.quantity}
+                            min={0}
+                            disabled={busyItemIds.includes(item.id)}
+                            onDecrement={() => updateQuantity(item.id, -1)}
+                            onIncrement={() => updateQuantity(item.id, 1)}
+                          />
 
-                            <span className="min-w-5 text-center text-sm font-semibold text-text-heading">
-                              {item.quantity}
-                            </span>
-
-                            <button
-                              type="button"
-                              onClick={() => updateQuantity(item.id, 1)}
-                              disabled={busyItemIds.includes(item.id)}
-                              aria-label="Increase quantity"
-                              className="text-text-heading transition hover:text-brand-teal disabled:opacity-40"
-                            >
-                              <Plus size={15} />
-                            </button>
-                          </div>
-
-                          <span className="w-20 text-right font-bold text-text-heading">
-                            ৳{item.price * item.quantity}
-                          </span>
+                          <PriceFlip
+                            value={item.price * item.quantity}
+                            className="w-20 justify-end text-right font-bold text-text-heading"
+                          />
 
                           <button
                             type="button"
@@ -460,9 +470,10 @@ export default function Page() {
                     <span className="text-text-secondary">
                       Subtotal ({totalItems} items)
                     </span>
-                    <span className="font-semibold text-text-heading">
-                      ৳{subtotal}
-                    </span>
+                    <PriceFlip
+                      value={subtotal}
+                      className="font-semibold text-text-heading"
+                    />
                   </div>
 
                   {/* Delivery Location */}
@@ -537,9 +548,10 @@ export default function Page() {
                   {/* Delivery Fee */}
                   <div className="flex justify-between border-b border-border-subtle py-5 text-sm">
                     <span className="text-text-secondary">Delivery Fee</span>
-                    <span className="font-semibold text-text-heading">
-                      ৳{deliveryFee}
-                    </span>
+                    <PriceFlip
+                      value={deliveryFee}
+                      className="font-semibold text-text-heading"
+                    />
                   </div>
 
                   {/* Promo Code */}
@@ -572,21 +584,26 @@ export default function Page() {
                       <span className="font-bold text-text-heading">
                         Total Amount
                       </span>
-                      <span className="text-2xl font-bold text-brand-teal">
-                        ৳{total}
-                      </span>
+                      <PriceFlip
+                        value={total}
+                        className="text-2xl font-bold text-brand-teal"
+                      />
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleCheckout}
-                      disabled={checkoutDisabled}
-                      aria-disabled={checkoutDisabled}
-                      className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand-teal py-4 font-semibold text-white transition hover:bg-brand-teal-hover disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Proceed to Checkout
-                      <ArrowRight size={18} />
-                    </button>
+                    <MagneticElement strength={0.14} maxOffset={5} className="mt-6 w-full">
+                      <motion.button
+                        type="button"
+                        whileTap={checkoutDisabled ? undefined : { scale: 0.97 }}
+                        transition={SPRING_TACTILE}
+                        onClick={handleCheckout}
+                        disabled={checkoutDisabled}
+                        aria-disabled={checkoutDisabled}
+                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-teal py-4 font-semibold text-white shadow-[0_8px_22px_var(--shadow-teal)] transition hover:bg-brand-teal-hover hover:shadow-[0_12px_28px_var(--shadow-teal-lg)] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Proceed to Checkout
+                        <ArrowRight size={18} />
+                      </motion.button>
+                    </MagneticElement>
 
                     {!authLoading && !currentUser && (
                       <p className="mt-3 text-center text-sm font-medium text-error">
@@ -609,28 +626,21 @@ export default function Page() {
               </div>
             ) : (
               /* Empty Cart */
-              <div className="rounded-2xl border border-border-subtle bg-card-surface px-6 py-20 text-center">
-                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-soft-aqua">
-                  <ShoppingBag size={36} className="text-brand-teal" />
-                </div>
-
-                <h2 className="text-2xl font-bold text-text-heading">
-                  Your cart is empty
-                </h2>
-
-                <p className="mx-auto mt-3 max-w-sm text-sm text-text-secondary">
-                  Looks like you haven't added anything to your cart yet.
-                  Explore our fresh products and find something you love.
-                </p>
-
-                <Link
-                  href="/products"
-                  className="mt-7 inline-flex items-center gap-2 rounded-xl bg-brand-teal px-6 py-3 font-semibold text-white transition hover:bg-brand-teal-hover"
-                >
-                  Start Shopping
-                  <ArrowRight size={18} />
-                </Link>
-              </div>
+              <InteractiveEmptyState
+                icon={<ShoppingBag size={36} />}
+                title="Your cart is empty"
+                description="Looks like you haven't added anything to your cart yet. Explore our fresh products and find something you love."
+                className="py-20"
+                action={
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center gap-2 rounded-xl bg-brand-teal px-6 py-3 font-semibold text-white shadow-[0_8px_20px_var(--shadow-teal)] transition hover:bg-brand-teal-hover"
+                  >
+                    Start Shopping
+                    <ArrowRight size={18} />
+                  </Link>
+                }
+              />
             )}
           </>
         )}

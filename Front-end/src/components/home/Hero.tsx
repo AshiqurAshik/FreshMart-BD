@@ -11,10 +11,12 @@ import {
   useAnimationFrame,
   useMotionValue,
   useReducedMotion,
+  useScroll,
   useSpring,
   useTransform,
   type MotionValue,
 } from "motion/react";
+import { MagneticElement } from "@/components/motion/MotionPrimitives";
 
 /* ---- hero-types ---- */
 interface HeroImage {
@@ -190,16 +192,18 @@ function HeroContent({ slide, first }: { slide: HeroSlideData; first: boolean })
       </Heading>
       <p className="mt-6 max-w-md text-base leading-relaxed opacity-85 md:text-lg">{slide.description}</p>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <Link
-          href={slide.primaryCta.href}
-          className={`group inline-flex items-center justify-center gap-2 rounded-full bg-[var(--hero-accent)] px-7 py-4 font-bold text-[var(--text-heading)] transition hover:shadow-[0_0_32px_-4px_var(--hero-accent)] ${focus}`}
-        >
-          {slide.primaryCta.label}
-          <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
-        </Link>
+        <MagneticElement strength={0.2} maxOffset={6}>
+          <Link
+            href={slide.primaryCta.href}
+            className={`group inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--hero-accent)] px-7 py-4 font-bold text-[var(--text-heading)] transition hover:shadow-[0_0_32px_-4px_var(--hero-accent)] sm:w-auto ${focus}`}
+          >
+            {slide.primaryCta.label}
+            <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-1" />
+          </Link>
+        </MagneticElement>
         <Link
           href={slide.secondaryCta.href}
-          className={`inline-flex items-center justify-center rounded-full border border-current/40 px-7 py-4 font-semibold hover:bg-white/10 ${focus}`}
+          className={`inline-flex items-center justify-center rounded-full border border-current/40 px-7 py-4 font-semibold transition-colors hover:bg-white/10 ${focus}`}
         >
           {slide.secondaryCta.label}
         </Link>
@@ -597,6 +601,12 @@ export default function HeroBanner({
   const x = useSpring(rawX, { stiffness: 60, damping: 20 });
   const y = useSpring(rawY, { stiffness: 60, damping: 20 });
   const start = useRef<{ x: number; y: number } | null>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ["start start", "end start"],
+  });
+  const scrollParallaxY = useTransform(scrollYProgress, [0, 1], [0, 44]);
   const count = slides.length;
   const canAutoplay = autoplay && !reduced && count > 1;
 
@@ -656,6 +666,7 @@ export default function HeroBanner({
   return (
     <MotionConfig reducedMotion="user">
       <section
+        ref={heroRef}
         aria-roledescription="carousel"
         aria-label="FreshMart BD highlights"
         tabIndex={0}
@@ -705,7 +716,13 @@ export default function HeroBanner({
         >
           {/* Base / Outgoing slide — always fully opaque (opacity: 1) */}
           <motion.div
-            style={transition ? { scale: outgoingScale } : undefined}
+            style={
+              transition
+                ? { scale: outgoingScale, y: reduced ? 0 : scrollParallaxY }
+                : reduced
+                  ? undefined
+                  : { y: scrollParallaxY }
+            }
             className="absolute inset-0 z-10 will-change-transform"
           >
             <RestingSlideLayer

@@ -12,9 +12,23 @@ import {
   X,
   ShoppingCart,
   Check,
+  Eye,
 } from 'lucide-react';
 
 import { addToCart } from '@/lib/cart';
+import { useWishlist } from '@/lib/wishlist';
+import { notify } from '@/components/ui/ToastProvider';
+import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
+import {
+  FloatingBreadcrumb,
+  ImageReveal,
+  InteractiveEmptyState,
+  LiquidHeartButton,
+  PriceFlip,
+  SkeletonHandoff,
+  TiltCard,
+} from '@/components/motion/MotionPrimitives';
+import QuickViewModal from '@/components/motion/QuickViewModal';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 
 type Product = {
@@ -56,6 +70,8 @@ function ProductsContent() {
   const [addedProductId, setAddedProductId] = useState<string | null>(null);
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [cartError, setCartError] = useState('');
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const wishlist = useWishlist();
 
   // Keep search state synced when navigating from the navbar or direct URL
   useEffect(() => {
@@ -115,7 +131,10 @@ function ProductsContent() {
     fetchProducts();
   }, []);
 
-  const handleAddToCart = async (product: Product) => {
+  const handleAddToCart = async (
+    product: Product,
+    sourceEl?: HTMLElement | null,
+  ) => {
     if (product.stock <= 0 || addingProductId) return;
 
     try {
@@ -165,6 +184,7 @@ function ProductsContent() {
         window.dispatchEvent(new Event('freshmart-cart-updated'));
       }
 
+      triggerCartFlight(sourceEl, product.image_url);
       setAddedProductId(product.id);
 
       setTimeout(() => {
@@ -236,6 +256,16 @@ function ProductsContent() {
   return (
     <main className="min-h-screen bg-[#f5f7f1] pb-20">
       <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 sm:pt-10 lg:px-8">
+        <div className="mb-5">
+          <FloatingBreadcrumb
+            items={[
+              { label: 'Home', href: '/' },
+              { label: 'Products', href: urlCategory ? '/products' : undefined },
+              ...(activeCategoryName ? [{ label: activeCategoryName }] : []),
+            ]}
+          />
+        </div>
+
         {/* Premium Page Heading */}
         <div className="relative mb-8 overflow-hidden rounded-2xl bg-[#153d2b] px-6 py-8 sm:px-9 sm:py-10">
           <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#7ba755]/15 blur-3xl" />
@@ -362,16 +392,10 @@ function ProductsContent() {
           </div>
         )}
 
-        {/* Loading State */}
-        {loading && (
-          <div className="space-y-6">
-            <div className="flex justify-center">
-              <GlobalLoader
-                variant="inline"
-                message="Loading fresh products..."
-              />
-            </div>
-
+        {/* Skeleton Handoff -> Error / Empty / Product Grid */}
+        <SkeletonHandoff
+          loading={loading}
+          skeleton={
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
               {Array.from({ length: 8 }).map((_, index) => (
                 <div
@@ -388,169 +412,211 @@ function ProductsContent() {
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          }
+        >
+          {/* Error State */}
+          {error && (
+            <div className="rounded-2xl border border-red-100 bg-white px-6 py-16 text-center">
+              <Package size={36} className="mx-auto mb-4 text-red-300" />
 
-        {/* Error State */}
-        {!loading && error && (
-          <div className="rounded-2xl border border-red-100 bg-white px-6 py-16 text-center">
-            <Package size={36} className="mx-auto mb-4 text-red-300" />
+              <h3 className="text-lg font-semibold text-[#183b2a]">
+                Unable to load products
+              </h3>
 
-            <h3 className="text-lg font-semibold text-[#183b2a]">
-              Unable to load products
-            </h3>
+              <p className="mt-2 text-sm text-[#84917d]">{error}</p>
 
-            <p className="mt-2 text-sm text-[#84917d]">{error}</p>
-
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-5 rounded-lg bg-[#183b2a] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#7ba755]"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!loading && !error && filteredProducts.length === 0 && (
-          <div className="rounded-2xl border border-[#e8eee3] bg-white px-6 py-20 text-center">
-            <ShoppingBag size={38} className="mx-auto mb-4 text-[#a9bb9a]" />
-
-            <h3 className="text-lg font-semibold text-[#183b2a]">
-              No products found
-            </h3>
-
-            <p className="mt-2 text-sm text-[#84917d]">
-              Try searching with a different product name.
-            </p>
-
-            {search && (
               <button
                 type="button"
-                onClick={handleClearSearch}
-                className="mt-5 text-sm font-semibold text-[#638d45] hover:text-[#183b2a]"
+                onClick={() => window.location.reload()}
+                className="mt-5 rounded-lg bg-[#183b2a] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#7ba755]"
               >
-                Clear search
+                Try again
               </button>
-            )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {/* Product Grid */}
-        {!loading && !error && filteredProducts.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {filteredProducts.map((product) => (
-              <article
-                key={product.id}
-                className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e8eee3] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#cbdcbd] hover:shadow-[0_15px_35px_rgba(24,59,42,0.09)]"
-              >
-                {/* Product Image */}
-                <Link
-                  href={`/products/${product.id}`}
-                  className="group/image relative block aspect-square overflow-hidden bg-[#edf1e9]"
-                >
-                  {product.image_url ? (
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${
-                        product.secondary_img_url
-                          ? 'opacity-100 group-hover/image:scale-105 group-hover/image:opacity-0'
-                          : 'group-hover/image:scale-105'
-                      }`}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <Package size={38} className="text-[#a9bb9a]" />
-                    </div>
-                  )}
-
-                  {product.secondary_img_url && (
-                    <img
-                      src={product.secondary_img_url}
-                      alt={`${product.name} alternate view`}
-                      className="absolute inset-0 h-full w-full scale-100 object-cover opacity-0 transition-all duration-700 group-hover/image:scale-105 group-hover/image:opacity-100"
-                    />
-                  )}
-
-                  {/* Stock Badge */}
-                  <div
-                    className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide backdrop-blur-md sm:left-3 sm:top-3 sm:text-[10px] ${
-                      product.stock > 0
-                        ? 'bg-white/85 text-[#477b3d]'
-                        : 'bg-red-50/90 text-red-600'
-                    }`}
+          {/* Empty State */}
+          {!error && filteredProducts.length === 0 && (
+            <InteractiveEmptyState
+              icon={<ShoppingBag size={34} />}
+              title="No products found"
+              description="Try searching with a different product name or clearing your active filters."
+              action={
+                (search || urlCategory) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch('');
+                      router.replace('/products', { scroll: false });
+                    }}
+                    className="cursor-pointer rounded-full bg-brand-teal px-5 py-2.5 text-xs font-bold text-white transition hover:bg-brand-teal-hover"
                   >
-                    {product.stock > 0 ? 'Available' : 'Out of stock'}
-                  </div>
-                </Link>
+                    Clear Filters
+                  </button>
+                )
+              }
+            />
+          )}
 
-                {/* Product Information */}
-                <div className="relative z-10 -mt-2 flex flex-1 flex-col gap-2.5 rounded-t-[16px] border-t border-white/60 bg-white/90 px-3 pb-3 pt-2.5 backdrop-blur-xl sm:px-4 sm:pb-3.5 sm:pt-3">
-                  <div>
-                    <p className="mb-1 truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-[#819276]">
-                      {product.brand || 'FreshMart Selection'}
-                    </p>
+          {/* Product Grid */}
+          {!error && filteredProducts.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+              {filteredProducts.map((product) => {
+                const wished = wishlist.has(product.id);
+                return (
+                  <TiltCard key={product.id} maxTilt={5} className="rounded-2xl">
+                    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e8eee3] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#cbdcbd] hover:shadow-[0_15px_35px_rgba(24,59,42,0.09)]">
+                      {/* Product Image */}
+                      <div className="relative aspect-square overflow-hidden bg-[#edf1e9]">
+                        <Link
+                          href={`/products/${product.id}`}
+                          className="group/image relative block h-full w-full"
+                        >
+                          <ImageReveal
+                            src={product.image_url}
+                            alt={product.name}
+                            className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 ${
+                              product.secondary_img_url
+                                ? 'opacity-100 group-hover/image:scale-105 group-hover/image:opacity-0'
+                                : 'group-hover/image:scale-105'
+                            }`}
+                            fallback={<Package size={38} className="text-[#a9bb9a]" />}
+                          />
 
-                    <div className="flex items-center justify-between gap-2">
-                      <Link
-                        href={`/products/${product.id}`}
-                        className="min-w-0 flex-1"
-                      >
-                        <h3 className="truncate text-[13px] font-semibold text-[#183b2a] transition-colors hover:text-[#689448] sm:text-sm">
-                          {product.name}
-                        </h3>
-                      </Link>
+                          {product.secondary_img_url && (
+                            <img
+                              src={product.secondary_img_url}
+                              alt={`${product.name} alternate view`}
+                              loading="lazy"
+                              className="absolute inset-0 h-full w-full scale-100 object-cover opacity-0 transition-all duration-700 group-hover/image:scale-105 group-hover/image:opacity-100"
+                            />
+                          )}
+                        </Link>
 
-                      <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-[#8a9683] sm:text-xs">
-                        Per {product.unit}
-                      </span>
-                    </div>
-                  </div>
+                        {/* Stock Badge */}
+                        <div
+                          className={`pointer-events-none absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide backdrop-blur-md sm:left-3 sm:top-3 sm:text-[10px] ${
+                            product.stock > 0
+                              ? 'bg-white/85 text-[#477b3d]'
+                              : 'bg-red-50/90 text-red-600'
+                          }`}
+                        >
+                          {product.stock > 0 ? 'Available' : 'Out of stock'}
+                        </div>
 
-                  {/* Price and Add to Cart */}
-                  <div className="mt-auto flex flex-col items-stretch gap-2 border-t border-[#e8eee3] pt-2.5 md:flex-row md:items-center md:justify-between md:gap-2">
-                    <p className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-[#183b2a] sm:text-lg xl:text-xl">
-                      {formatPrice(product.price)}
-                    </p>
+                        {/* Wishlist & Quick View */}
+                        <div className="absolute right-2.5 top-2.5 z-10 flex flex-col gap-1.5 sm:right-3 sm:top-3">
+                          <LiquidHeartButton
+                            size="sm"
+                            active={wished}
+                            label={
+                              wished
+                                ? `Remove ${product.name} from wishlist`
+                                : `Save ${product.name} to wishlist`
+                            }
+                            onToggle={() => {
+                              const res = wishlist.toggle({
+                                id: product.id,
+                                name: product.name,
+                                price: Number(product.price),
+                                unit: product.unit,
+                                brand: product.brand,
+                                image_url: product.image_url,
+                                stock: product.stock,
+                                category: product.category?.name ?? null,
+                              });
+                              notify.success(
+                                res.added
+                                  ? `${product.name} saved to wishlist.`
+                                  : `${product.name} removed from wishlist.`,
+                              );
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setQuickViewProduct(product)}
+                            aria-label={`Quick view ${product.name}`}
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-card-surface/95 text-text-heading opacity-90 shadow-sm backdrop-blur-md transition duration-200 hover:border-brand-teal hover:bg-brand-teal hover:text-white sm:opacity-0 sm:group-hover:opacity-100"
+                          >
+                            <Eye size={14} />
+                          </button>
+                        </div>
+                      </div>
 
-                    <button
-                      type="button"
-                      disabled={product.stock <= 0 || addingProductId !== null}
-                      onClick={() => handleAddToCart(product)}
-                      className={`flex h-9 w-full shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-all duration-300 sm:px-3 md:w-auto xl:px-4 xl:text-sm ${
-                        product.stock <= 0
-                          ? 'cursor-not-allowed bg-gray-200 text-gray-500'
-                          : addingProductId === product.id
-                            ? 'cursor-wait bg-[#e8f2df] text-[#477b3d]'
-                            : addedProductId === product.id
-                              ? 'bg-[#e8f2df] text-[#477b3d]'
-                              : 'bg-[#183b2a] text-white hover:bg-[#7ba755]'
-                      }`}
-                    >
-                      {product.stock <= 0 ? (
-                        'Unavailable'
-                      ) : addingProductId === product.id ? (
-                        'Adding...'
-                      ) : addedProductId === product.id ? (
-                        <>
-                          <Check size={14} className="shrink-0" />
-                          Added
-                        </>
-                      ) : (
-                        <>
-                          <ShoppingCart size={14} className="shrink-0" />
-                          Add to Cart
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
+                      {/* Product Information */}
+                      <div className="relative z-10 -mt-2 flex flex-1 flex-col gap-2.5 rounded-t-[16px] border-t border-white/60 bg-white/90 px-3 pb-3 pt-2.5 backdrop-blur-xl sm:px-4 sm:pb-3.5 sm:pt-3">
+                        <div>
+                          <p className="mb-1 truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-[#819276]">
+                            {product.brand || 'FreshMart Selection'}
+                          </p>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <Link
+                              href={`/products/${product.id}`}
+                              className="min-w-0 flex-1"
+                            >
+                              <h3 className="truncate text-[13px] font-semibold text-[#183b2a] transition-colors hover:text-[#689448] sm:text-sm">
+                                {product.name}
+                              </h3>
+                            </Link>
+
+                            <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-[#8a9683] sm:text-xs">
+                              Per {product.unit}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Price and Add to Cart */}
+                        <div className="mt-auto flex flex-col items-stretch gap-2 border-t border-[#e8eee3] pt-2.5 md:flex-row md:items-center md:justify-between md:gap-2">
+                          <PriceFlip
+                            value={Number(product.price)}
+                            className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-[#183b2a] sm:text-lg xl:text-xl"
+                          />
+
+                          <button
+                            type="button"
+                            disabled={product.stock <= 0 || addingProductId !== null}
+                            onClick={(e) => handleAddToCart(product, e.currentTarget)}
+                            className={`flex h-9 w-full shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-all duration-300 active:scale-[0.96] sm:px-3 md:w-auto xl:px-4 xl:text-sm ${
+                              product.stock <= 0
+                                ? 'cursor-not-allowed bg-gray-200 text-gray-500'
+                                : addingProductId === product.id
+                                  ? 'cursor-wait bg-[#e8f2df] text-[#477b3d]'
+                                  : addedProductId === product.id
+                                    ? 'bg-[#e8f2df] text-[#477b3d]'
+                                    : 'bg-[#183b2a] text-white hover:bg-[#7ba755]'
+                            }`}
+                          >
+                            {product.stock <= 0 ? (
+                              'Unavailable'
+                            ) : addingProductId === product.id ? (
+                              'Adding...'
+                            ) : addedProductId === product.id ? (
+                              <>
+                                <Check size={14} className="shrink-0" />
+                                Added
+                              </>
+                            ) : (
+                              <>
+                                <ShoppingCart size={14} className="shrink-0" />
+                                Add to Cart
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  </TiltCard>
+                );
+              })}
+            </div>
+          )}
+        </SkeletonHandoff>
+
+        <QuickViewModal
+          product={quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+        />
       </section>
     </main>
   );

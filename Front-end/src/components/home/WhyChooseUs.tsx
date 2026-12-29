@@ -8,6 +8,11 @@ import {
   Leaf,
   Truck,
 } from "lucide-react";
+import {
+  ImageReveal,
+  MagneticElement,
+  ScrollReveal,
+} from "@/components/motion/MotionPrimitives";
 
 const pillars = [
   {
@@ -34,11 +39,11 @@ const pillars = [
 
 export default function WhyChooseUs() {
   return (
-    <section className="border-y border-border-subtle bg-page-bg py-20">
+    <section className="relative border-y border-border-subtle bg-page-bg py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Left Column: Editorial Headline + Quality Photography */}
-          <div className="lg:col-span-5">
+          <ScrollReveal className="lg:col-span-5">
             <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-teal">
               The FreshMart Difference
             </span>
@@ -54,11 +59,10 @@ export default function WhyChooseUs() {
 
             {/* Framed Editorial Produce Photo */}
             <div className="relative mt-8 overflow-hidden rounded-3xl shadow-[0_18px_40px_var(--shadow-brand-md)] ring-1 ring-border-subtle">
-              <img
+              <ImageReveal
                 src="https://images.pexels.com/photos/2255935/pexels-photo-2255935.jpeg?auto=compress&cs=tinysrgb&w=1200"
                 alt="Freshly harvested organic vegetables and greens"
-                loading="lazy"
-                className="h-64 w-full object-cover object-center sm:h-72"
+                className="h-64 w-full object-cover object-center transition-transform duration-700 hover:scale-105 sm:h-72"
               />
               <div
                 aria-hidden="true"
@@ -73,28 +77,31 @@ export default function WhyChooseUs() {
                     Farm-to-door in Dhaka
                   </p>
                 </div>
-                <Link
-                  href="/products"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-card-surface px-4 py-2 text-xs font-extrabold text-text-heading shadow-sm transition-colors hover:bg-soft-aqua"
-                >
-                  <span>Shop Fresh</span>
-                  <ArrowRight size={13} />
-                </Link>
+                <MagneticElement strength={0.18} maxOffset={5}>
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-card-surface px-4 py-2 text-xs font-extrabold text-text-heading shadow-sm transition-colors hover:bg-soft-aqua"
+                  >
+                    <span>Shop Fresh</span>
+                    <ArrowRight size={13} />
+                  </Link>
+                </MagneticElement>
               </div>
             </div>
-          </div>
+          </ScrollReveal>
 
           {/* Right Column: Clean 2x2 Hairline-Divided Pillars */}
           <div className="lg:col-span-7">
             <div className="grid grid-cols-1 divide-y divide-border-subtle border-y border-border-subtle sm:grid-cols-2 sm:divide-y-0">
               {pillars.map(({ icon: Icon, title, text }, idx) => (
-                <div
+                <ScrollReveal
                   key={title}
+                  delay={idx * 0.08}
                   className={`group py-8 transition-colors duration-200 sm:p-8 ${
                     idx % 2 === 0 ? "sm:border-r sm:border-border-subtle" : ""
                   } ${idx < 2 ? "sm:border-b sm:border-border-subtle" : ""}`}
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-teal text-white shadow-[0_8px_18px_var(--shadow-teal)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:bg-brand-teal-hover">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-teal text-white shadow-[0_8px_18px_var(--shadow-teal)] transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-105 group-hover:bg-brand-teal-hover">
                     <Icon size={22} strokeWidth={2.1} />
                   </div>
 
@@ -105,7 +112,7 @@ export default function WhyChooseUs() {
                   <p className="mt-2.5 text-sm leading-relaxed text-text-secondary">
                     {text}
                   </p>
-                </div>
+                </ScrollReveal>
               ))}
             </div>
           </div>

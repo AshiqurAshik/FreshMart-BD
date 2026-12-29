@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import CartFlightProvider from "@/components/motion/CartFlightProvider";
+import PageTransition from "@/components/motion/PageTransition";
 
 function RouteShellContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -15,7 +17,8 @@ function RouteShellContent({ children }: { children: React.ReactNode }) {
   return (
     <>
       {!isAdmin && <Navbar />}
-      {children}
+      {!isAdmin && <CartFlightProvider />}
+      {isAdmin ? children : <PageTransition>{children}</PageTransition>}
       {!isAdmin && <Footer />}
     </>
   );
