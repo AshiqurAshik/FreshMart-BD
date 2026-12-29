@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   useEffect,
@@ -7,20 +7,16 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
-} from "react";
+} from 'react';
 import {
   ImageIcon,
   Loader2,
   RefreshCw,
   Trash2,
   UploadCloud,
-} from "lucide-react";
+} from 'lucide-react';
 
-const ALLOWED_MIME_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -53,13 +49,13 @@ function formatFileSize(bytes: number) {
 
 function getFileNameFromUrl(url: string) {
   try {
-    const pathname = url.startsWith("/")
-      ? url.split("?")[0].split("#")[0]
+    const pathname = url.startsWith('/')
+      ? url.split('?')[0].split('#')[0]
       : new URL(url).pathname;
-    const segment = pathname.split("/").filter(Boolean).pop();
-    return segment ? decodeURIComponent(segment) : "Current image";
+    const segment = pathname.split('/').filter(Boolean).pop();
+    return segment ? decodeURIComponent(segment) : 'Current image';
   } catch {
-    return "Current image";
+    return 'Current image';
   }
 }
 
@@ -77,10 +73,10 @@ export default function ImageUploadField({
 }: ImageUploadFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [error, setError] = useState<string>("");
+  const [error, setError] = useState<string>('');
 
   const localPreviewUrl = useMemo(() => {
-    if (!file) return "";
+    if (!file) return '';
     return URL.createObjectURL(file);
   }, [file]);
 
@@ -92,7 +88,7 @@ export default function ImageUploadField({
     };
   }, [localPreviewUrl]);
 
-  const savedUrl = !removed && existingUrl ? existingUrl.trim() : "";
+  const savedUrl = !removed && existingUrl ? existingUrl.trim() : '';
   const previewUrl = localPreviewUrl || savedUrl;
   const isLocked = disabled || uploading;
 
@@ -101,15 +97,15 @@ export default function ImageUploadField({
     const validExt = ALLOWED_EXTENSIONS.test(candidate.name);
 
     if (!validMime || !validExt) {
-      return "Invalid file type. Only JPG, JPEG, PNG, and WebP images are allowed.";
+      return 'Invalid file type. Only JPG, JPEG, PNG, and WebP images are allowed.';
     }
 
     if (candidate.size === 0) {
-      return "The selected file is empty.";
+      return 'The selected file is empty.';
     }
 
     if (candidate.size > MAX_IMAGE_SIZE_BYTES) {
-      return "Image size must not exceed 5 MB.";
+      return 'Image size must not exceed 5 MB.';
     }
 
     return null;
@@ -121,13 +117,13 @@ export default function ImageUploadField({
     const validationError = validateFile(candidate);
     if (validationError) {
       setError(validationError);
-      if (inputRef.current) inputRef.current.value = "";
+      if (inputRef.current) inputRef.current.value = '';
       return;
     }
 
-    setError("");
+    setError('');
     onFileChange(candidate);
-    if (inputRef.current) inputRef.current.value = "";
+    if (inputRef.current) inputRef.current.value = '';
   }
 
   function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -170,8 +166,8 @@ export default function ImageUploadField({
 
   function handleRemove() {
     if (isLocked) return;
-    setError("");
-    if (inputRef.current) inputRef.current.value = "";
+    setError('');
+    if (inputRef.current) inputRef.current.value = '';
 
     if (file) {
       onFileChange(null);
@@ -208,7 +204,7 @@ export default function ImageUploadField({
         tabIndex={isLocked ? -1 : 0}
         onClick={openFilePicker}
         onKeyDown={(event) => {
-          if ((event.key === "Enter" || event.key === " ") && !isLocked) {
+          if ((event.key === 'Enter' || event.key === ' ') && !isLocked) {
             event.preventDefault();
             openFilePicker();
           }
@@ -219,26 +215,28 @@ export default function ImageUploadField({
         onDrop={handleDrop}
         aria-label={label}
         className={`relative overflow-hidden rounded-2xl border-2 border-dashed transition ${
-          compact ? "p-3.5" : "p-4"
+          compact ? 'p-3.5' : 'p-4'
         } ${
           error
-            ? "border-red-300 bg-red-50/40"
+            ? 'border-red-300 bg-red-50/40'
             : isDragging
-              ? "border-teal-600 bg-teal-50/70"
+              ? 'border-teal-600 bg-teal-50/70'
               : previewUrl
-                ? "border-slate-200 bg-slate-50/60 hover:border-teal-500"
-                : "border-slate-300 bg-slate-50 hover:border-teal-600 hover:bg-teal-50/30"
-        } ${isLocked ? "cursor-not-allowed opacity-80" : "cursor-pointer"}`}
+                ? 'border-slate-200 bg-slate-50/60 hover:border-teal-500'
+                : 'border-slate-300 bg-slate-50 hover:border-teal-600 hover:bg-teal-50/30'
+        } ${isLocked ? 'cursor-not-allowed opacity-80' : 'cursor-pointer'}`}
       >
         {previewUrl ? (
           <div
             className={`flex gap-3.5 ${
-              compact ? "flex-col items-start" : "flex-col sm:flex-row sm:items-center"
+              compact
+                ? 'flex-col items-start'
+                : 'flex-col sm:flex-row sm:items-center'
             }`}
           >
             <div
               className={`relative shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white ${
-                compact ? "h-24 w-24" : "h-24 w-24"
+                compact ? 'h-24 w-24' : 'h-24 w-24'
               }`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -265,11 +263,11 @@ export default function ImageUploadField({
               <p className="mt-1 text-xs text-slate-500">
                 {uploading
                   ? file
-                    ? "Uploading image to ImgBB..."
-                    : "Saving..."
+                    ? 'Uploading image to ImgBB...'
+                    : 'Saving...'
                   : file
                     ? `${formatFileSize(file.size)} · Ready to upload on submit`
-                    : "Saved image · Click or drop to replace"}
+                    : 'Saved image · Click or drop to replace'}
               </p>
 
               <div className="mt-3 flex flex-wrap gap-2">
@@ -296,7 +294,7 @@ export default function ImageUploadField({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 size={13} />
-                  {file && savedUrl ? "Undo Replace" : "Remove"}
+                  {file && savedUrl ? 'Undo Replace' : 'Remove'}
                 </button>
               </div>
             </div>
@@ -304,7 +302,7 @@ export default function ImageUploadField({
         ) : (
           <div
             className={`flex flex-col items-center justify-center text-center ${
-              compact ? "py-3" : "py-4"
+              compact ? 'py-3' : 'py-4'
             }`}
           >
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
@@ -316,7 +314,7 @@ export default function ImageUploadField({
             </div>
 
             <p className="mt-2.5 text-sm font-semibold text-slate-800">
-              {isDragging ? "Drop image here" : "Click or drag & drop image"}
+              {isDragging ? 'Drop image here' : 'Click or drag & drop image'}
             </p>
 
             <p className="mt-1 text-[11px] text-slate-400">

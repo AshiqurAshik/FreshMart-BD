@@ -115,7 +115,7 @@ export default function FeaturedProducts() {
           ? result.message.join(' ')
           : result?.message;
 
-        // Guest visitor: follow existing guest cart rule (localStorage via src/lib/cart.ts)
+        // Guest visitor: use the existing local cart.
         if (
           response.status === 401 &&
           typeof message === 'string' &&
@@ -128,6 +128,7 @@ export default function FeaturedProducts() {
             price: Number(product.price),
             image: product.image_url || '',
           });
+
           notify.success(`${product.name} added to your cart.`);
         } else {
           throw new Error(
@@ -137,8 +138,10 @@ export default function FeaturedProducts() {
           );
         }
       } else {
-        // Logged-in user: saved in PostgreSQL via NestJS; notify navbar/cart listeners
+        // Logged-in user: saved in PostgreSQL via NestJS.
+        // Notify navbar and cart listeners.
         window.dispatchEvent(new Event('freshmart-cart-updated'));
+
         notify.success(`${product.name} added to your cart.`);
       }
 
@@ -151,9 +154,7 @@ export default function FeaturedProducts() {
       }, 1500);
     } catch (err) {
       notify.error(
-        err instanceof Error
-          ? err.message
-          : 'Unable to add product to cart.',
+        err instanceof Error ? err.message : 'Unable to add product to cart.',
       );
     } finally {
       setAddingId(null);

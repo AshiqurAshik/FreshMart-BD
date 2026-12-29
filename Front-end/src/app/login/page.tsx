@@ -505,6 +505,7 @@ export default function LoginPage() {
 
               {/* Error Message */}
               {error && (
+<<<<<<< HEAD
                 <div role="alert" className="space-y-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
                   <p>{error}</p>
                   {needsVerification && (
@@ -526,6 +527,14 @@ export default function LoginPage() {
                     </button>
                   )}
                 </div>
+=======
+                <p
+                  role="alert"
+                  className="whitespace-pre-line rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm leading-6 text-error"
+                >
+                  {error}
+                </p>
+>>>>>>> origin/test
               )}
 
               {/* Sign In */}

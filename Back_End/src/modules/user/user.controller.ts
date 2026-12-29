@@ -1,3 +1,4 @@
+
 import {
     Body,
     Controller,
@@ -14,7 +15,15 @@ import {
 } from "@nestjs/common";
 
 import { UserService } from "./user.service";
-import { CreateUserDto, CreateAdminDto, UpdateUserDto, ChangeRoleDto, ChangeStatusDto } from "./dto/user.dto";
+import {
+    CreateUserDto,
+    CreateAdminDto,
+    UpdateUserDto,
+    ChangeRoleDto,
+    ChangeStatusDto,
+    UpdateVipStatusDto,
+    CreateVipCustomerDto
+} from "./dto/user.dto";
 
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -36,7 +45,7 @@ export class UserController {
         return this.userService.getUsers(shouldInclude);
     }
 
-    // GET OWN PROFILE (ANY AUTHENTICATED USER)
+    // GET OWN PROFILE
     @UseGuards(JwtAuthGuard)
     @Get("me")
     getMyProfile(@Req() req: any, @Query("include_addresses") includeAddresses?: string) {
@@ -44,7 +53,7 @@ export class UserController {
         return this.userService.getUser(req.user.user_id, shouldInclude);
     }
 
-    // UPDATE OWN PROFILE (ANY AUTHENTICATED USER - ONLY NAME, EMAIL, PHONE)
+    // UPDATE OWN PROFILE
     @UseGuards(JwtAuthGuard)
     @Patch("me")
     updateMyProfile(
@@ -54,13 +63,29 @@ export class UserController {
         return this.userService.updateUser(req.user.user_id, data);
     }
 
+    // GET REGISTERED CUSTOMERS WITH ORDER STATS FOR VIP MANAGEMENT
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles("super_admin")
+    @Get("vip-customers")
+    getVipCustomers() {
+        return this.userService.getVipCustomers();
+    }
+
     // CREATE USER (PUBLIC REGISTRATION - FORCES CUSTOMER ROLE)
     @Post()
     createUser(@Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: CreateUserDto) {
         return this.userService.createUser(data);
     }
 
-    // CREATE ADMIN ACCOUNT (SUPER ADMIN ONLY)
+    // CREATE VIP CUSTOMER ACCOUNT
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles("super_admin")
+    @Post("vip-customers")
+    createVipCustomer(@Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: CreateVipCustomerDto) {
+        return this.userService.createVipCustomer(data);
+    }
+
+    // CREATE ADMIN ACCOUNT
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("super_admin")
     @Post("admin")
@@ -68,7 +93,7 @@ export class UserController {
         return this.userService.createAdminUser(data);
     }
 
-    // GET SINGLE USER (SUPER ADMIN OR CUSTOMER VIEWING OWN PROFILE; ADMIN IS FORBIDDEN)
+    // GET SINGLE USER
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("customer", "super_admin")
     @Get(":id")
@@ -77,7 +102,6 @@ export class UserController {
         @Param("id") id: string,
         @Query("include_addresses") includeAddresses?: string
     ) {
-        // Enforce customer ownership check
         if (req.user.role === "customer" && req.user.user_id !== id) {
             throw new ForbiddenException("You do not have permission to view another user's profile");
         }
@@ -86,7 +110,7 @@ export class UserController {
         return this.userService.getUser(id, shouldInclude);
     }
 
-    // UPDATE USER 
+    // UPDATE USER
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("customer", "super_admin")
     @Patch(":id")
@@ -95,7 +119,6 @@ export class UserController {
         @Param("id") id: string,
         @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: UpdateUserDto
     ) {
-        // Enforce customer ownership check
         if (req.user.role === "customer" && req.user.user_id !== id) {
             throw new ForbiddenException("You can only update your own profile");
         }
@@ -103,7 +126,7 @@ export class UserController {
         return this.userService.updateUser(id, data);
     }
 
-    // CHANGE USER ROLE (SUPER ADMIN ONLY; PREVENTS DEMOTING LAST SUPER ADMIN)
+    // CHANGE USER ROLE
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("super_admin")
     @Patch(":id/role")
@@ -114,18 +137,30 @@ export class UserController {
         return this.userService.changeRole(id, dto);
     }
 
-    // CHANGE ACCOUNT STATUS (SUPER ADMIN ONLY; PREVENTS DISABLING LAST SUPER ADMIN)
+    // CHANGE ACCOUNT STATUS
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("super_admin")
     @Patch(":id/status")
     changeStatus(
+        @Req() req: any,
         @Param("id") id: string,
         @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: ChangeStatusDto
     ) {
-        return this.userService.changeStatus(id, dto);
+        return this.userService.changeStatus(id, dto, req.user.user_id);
     }
 
-    // DELETE USER (SUPER ADMIN ONLY; PREVENTS DELETING LAST SUPER ADMIN)
+    // UPDATE CUSTOMER VIP MEMBERSHIP
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles("super_admin")
+    @Patch(":id/vip")
+    updateVipStatus(
+        @Param("id") id: string,
+        @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: UpdateVipStatusDto
+    ) {
+        return this.userService.updateVipStatus(id, dto);
+    }
+
+    // DELETE USER
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("super_admin")
     @Delete(":id")

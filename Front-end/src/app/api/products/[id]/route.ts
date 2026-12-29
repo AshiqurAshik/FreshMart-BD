@@ -1,20 +1,25 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { getApiBaseUrl } from '@/lib/auth-server';
+import { proxyAuthenticatedUsersRequest } from '@/lib/super-admin-proxy';
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> },
-) {
+type RouteContext = {
+  params: Promise<{ id: string }>;
+};
+
+export async function GET(_request: Request, { params }: RouteContext) {
   try {
     const { id } = await params;
 
-    const response = await fetch(`${getApiBaseUrl()}/products/${id}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
+    const response = await fetch(
+      `${getApiBaseUrl()}/products/${encodeURIComponent(id)}`,
+      {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
       },
-      cache: 'no-store',
-    });
+    );
 
     const data = await response.json();
 
@@ -29,4 +34,44 @@ export async function GET(
       { status: 500 },
     );
   }
+}
+
+// PATCH: Update product or stock (Admin & Super Admin)
+export async function PATCH(request: NextRequest, { params }: RouteContext) {
+  const { id } = await params;
+
+  let body: unknown;
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      { message: 'Invalid request body.' },
+      { status: 400 },
+    );
+  }
+
+  return proxyAuthenticatedUsersRequest(
+    request,
+    `/products/${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      body,
+      fallbackError: 'Unable to update product.',
+    },
+  );
+}
+
+// DELETE: Delete product (Admin & Super Admin)
+export async function DELETE(request: NextRequest, { params }: RouteContext) {
+  const { id } = await params;
+
+  return proxyAuthenticatedUsersRequest(
+    request,
+    `/products/${encodeURIComponent(id)}`,
+    {
+      method: 'DELETE',
+      fallbackError: 'Unable to delete product.',
+    },
+  );
 }
