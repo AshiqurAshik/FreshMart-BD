@@ -332,7 +332,10 @@ export default function LoginPage() {
 
               {/* Error Message */}
               {error && (
-                <p role="alert" className="text-sm text-red-600">
+                <p
+                  role="alert"
+                  className="whitespace-pre-line rounded-xl border border-error-border bg-error-soft px-4 py-3 text-sm leading-6 text-error"
+                >
                   {error}
                 </p>
               )}

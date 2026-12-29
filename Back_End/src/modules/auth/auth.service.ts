@@ -24,7 +24,7 @@ export class AuthService {
 
     await this.validateUser(user, dto.password);
 
-    this.checkAccountStatus(user);
+    await this.checkAccountStatus(user);
 
     const tokens = await this.signTokens(user);
 
@@ -130,7 +130,7 @@ export class AuthService {
     }
 
     // Verify account status.
-    this.checkAccountStatus(user);
+    await this.checkAccountStatus(user);
 
     // Generate NestJS JWT tokens for Firebase users.
     const tokens = await this.signTokens(user);
@@ -149,9 +149,14 @@ export class AuthService {
   }
 
   // CHECK ACCOUNT STATUS
-  private checkAccountStatus(user: User) {
+  private async checkAccountStatus(user: User) {
     if (user.account_status === "banned") {
-      throw new UnauthorizedException("Your account has been banned");
+      const banReason = await this.userService.getBanReason(user.id);
+      const message = banReason
+        ? `Your account has been suspended.\nReason: ${banReason}\nPlease contact FreshMart BD support for assistance.`
+        : `Your account has been suspended.\nPlease contact FreshMart BD support for assistance.`;
+
+      throw new UnauthorizedException(message);
     }
 
     if (user.account_status !== "active") {
@@ -254,7 +259,7 @@ export class AuthService {
         );
       }
 
-      this.checkAccountStatus(user);
+      await this.checkAccountStatus(user);
 
       const tokens = await this.signTokens(user);
 

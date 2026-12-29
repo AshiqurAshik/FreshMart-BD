@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getApiBaseUrl, readJson, upstreamMessage } from '@/lib/auth-server';
+import { proxyAuthenticatedUsersRequest } from '@/lib/super-admin-proxy';
+
+// GET: Fetch all registered users (Super Admin only, enforced by backend)
+export async function GET(request: NextRequest) {
+  const includeAddresses = request.nextUrl.searchParams.get('include_addresses');
+  const query =
+    includeAddresses === 'true' || includeAddresses === '1'
+      ? `?include_addresses=${encodeURIComponent(includeAddresses)}`
+      : '';
+
+  return proxyAuthenticatedUsersRequest(request, `/users${query}`, {
+    method: 'GET',
+    fallbackError: 'Unable to fetch users from the server.',
+  });
+}
 
 export async function POST(request: NextRequest) {
   try {

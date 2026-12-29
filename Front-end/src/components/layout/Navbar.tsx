@@ -8,7 +8,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search,
   ShoppingBag,
-  Heart,
   UserRound,
   Menu,
   X,
@@ -397,15 +396,6 @@ export default function Navbar() {
 
           {/* Action Buttons */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            {/* Wishlist */}
-            <Link
-              href="/wishlist"
-              aria-label="Wishlist"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border-subtle bg-card-surface text-text-heading transition-all duration-300 hover:-translate-y-0.5 hover:border-brand-teal hover:bg-soft-aqua/50 hover:text-brand-teal hover:shadow-sm sm:h-10 sm:w-10"
-            >
-              <Heart size={18} strokeWidth={2.1} />
-            </Link>
-
             {/* Cart */}
             <Link
               href="/cart"
@@ -694,15 +684,6 @@ export default function Navbar() {
                             <span>{currentUser ? 'My Profile' : 'Login'}</span>
                           </Link>
                         )}
-
-                        <Link
-                          href="/wishlist"
-                          onClick={() => setSidebarOpen(false)}
-                          className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-bold text-text-heading transition-colors hover:bg-soft-aqua/50 hover:text-brand-teal"
-                        >
-                          <Heart size={17} className="text-brand-teal" />
-                          <span>Saved Wishlist</span>
-                        </Link>
 
                         <Link
                           href="/orders"

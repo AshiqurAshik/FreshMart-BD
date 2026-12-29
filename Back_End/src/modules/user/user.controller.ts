@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 
 import { UserService } from "./user.service";
-import { CreateUserDto, CreateAdminDto, UpdateUserDto, ChangeRoleDto, ChangeStatusDto } from "./dto/user.dto";
+import { CreateUserDto, CreateAdminDto, UpdateUserDto, ChangeRoleDto, ChangeStatusDto, UpdateVipStatusDto, CreateVipCustomerDto } from "./dto/user.dto";
 
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { RolesGuard } from "../auth/guards/roles.guard";
@@ -44,10 +44,26 @@ export class UserController {
         return this.userService.getUser(req.user.user_id, shouldInclude);
     }
 
+    // GET REGISTERED CUSTOMERS WITH ORDER STATS FOR VIP MANAGEMENT (SUPER ADMIN ONLY)
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles("super_admin")
+    @Get("vip-customers")
+    getVipCustomers() {
+        return this.userService.getVipCustomers();
+    }
+
     // CREATE USER (PUBLIC REGISTRATION - FORCES CUSTOMER ROLE)
     @Post()
     createUser(@Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: CreateUserDto) {
         return this.userService.createUser(data);
+    }
+
+    // CREATE VIP CUSTOMER ACCOUNT (SUPER ADMIN ONLY)
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles("super_admin")
+    @Post("vip-customers")
+    createVipCustomer(@Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) data: CreateVipCustomerDto) {
+        return this.userService.createVipCustomer(data);
     }
 
     // CREATE ADMIN ACCOUNT (SUPER ADMIN ONLY)
@@ -104,15 +120,27 @@ export class UserController {
         return this.userService.changeRole(id, dto);
     }
 
-    // CHANGE ACCOUNT STATUS (SUPER ADMIN ONLY; PREVENTS DISABLING LAST SUPER ADMIN)
+    // CHANGE ACCOUNT STATUS (SUPER ADMIN ONLY; ENFORCES SELF & SUPER ADMIN PROTECTION)
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles("super_admin")
     @Patch(":id/status")
     changeStatus(
+        @Req() req: any,
         @Param("id") id: string,
         @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: ChangeStatusDto
     ) {
-        return this.userService.changeStatus(id, dto);
+        return this.userService.changeStatus(id, dto, req.user.user_id);
+    }
+
+    // UPDATE CUSTOMER VIP MEMBERSHIP (SUPER ADMIN ONLY)
+    @UseGuards(JwtAuthGuard, RolesGuard)
+    @Roles("super_admin")
+    @Patch(":id/vip")
+    updateVipStatus(
+        @Param("id") id: string,
+        @Body(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true })) dto: UpdateVipStatusDto
+    ) {
+        return this.userService.updateVipStatus(id, dto);
     }
 
     // DELETE USER (SUPER ADMIN ONLY; PREVENTS DELETING LAST SUPER ADMIN)

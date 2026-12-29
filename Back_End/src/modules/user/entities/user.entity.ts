@@ -66,6 +66,46 @@ export class User {
     })
     account_status!: string;
 
+    @Column({
+        name: "is_vip",
+        type: "boolean",
+        default: false,
+    })
+    is_vip!: boolean;
+
+    @Column({
+        name: "ban_reason",
+        type: "varchar",
+        length: 100,
+        nullable: true,
+        select: false,
+    })
+    ban_reason!: string | null;
+
+    @Column({
+        name: "ban_details",
+        type: "text",
+        nullable: true,
+        select: false,
+    })
+    ban_details!: string | null;
+
+    @Column({
+        name: "banned_by",
+        type: "uuid",
+        nullable: true,
+        select: false,
+    })
+    banned_by!: string | null;
+
+    @Column({
+        name: "banned_at",
+        type: "timestamptz",
+        nullable: true,
+        select: false,
+    })
+    banned_at!: Date | null;
+
     @OneToMany(() => Address, (address) => address.user)
     addresses!: Address[];
 
