@@ -48,14 +48,6 @@ type Product = {
 
 type SortOption = 'default' | 'price-low' | 'price-high' | 'name';
 
-const formatPrice = (price: number | string) => {
-  const numericPrice = Number(price);
-
-  if (Number.isNaN(numericPrice)) return `৳${price}`;
-
-  return `৳${numericPrice.toLocaleString('en-BD')}`;
-};
-
 function ProductsContent() {
   const router = useRouter();
   const searchParams = useSearchParams();

@@ -90,27 +90,28 @@ export default function SpotlightSearch({
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    let active = true;
+    const controller = new AbortController();
     if (products.length === 0) {
       const fetchItems = async () => {
         try {
-          const res = await fetch('/api/products', { cache: 'no-store' });
+          setLoading(true);
+          const res = await fetch('/api/products', {
+            cache: 'no-store',
+            signal: controller.signal,
+          });
           const data = res.ok ? await res.json() : [];
           const list = Array.isArray(data)
             ? data
             : Array.isArray(data?.data)
               ? data.data
               : [];
-          if (active) setProducts(list);
+          if (!controller.signal.aborted) setProducts(list);
         } catch {
-          // Ignore network error
+          // Ignore abort / network error
         } finally {
-          if (active) setLoading(false);
+          setLoading(false);
         }
       };
-      void Promise.resolve().then(() => {
-        if (active) setLoading(true);
-      });
       void fetchItems();
     }
 
@@ -123,7 +124,7 @@ export default function SpotlightSearch({
 
     window.addEventListener('keydown', handleKey);
     return () => {
-      active = false;
+      controller.abort();
       cancelAnimationFrame(frame);
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKey);

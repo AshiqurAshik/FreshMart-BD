@@ -26,7 +26,6 @@ import {
   CreditCard,
   Banknote,
   Printer,
-  Loader2,
 } from 'lucide-react';
 
 type Address = {

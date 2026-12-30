@@ -6,6 +6,8 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import CartFlightProvider from "@/components/motion/CartFlightProvider";
 import PageTransition from "@/components/motion/PageTransition";
+import { FreshMartAiProvider } from "@/components/ai/FreshMartAiProvider";
+import FloatingAiWidget from "@/components/ai/FloatingAiWidget";
 
 function RouteShellContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -14,13 +16,18 @@ function RouteShellContent({ children }: { children: React.ReactNode }) {
     pathname.startsWith("/admin") ||
     pathname.startsWith("/super_admin");
 
+  if (isAdmin) {
+    return <>{children}</>;
+  }
+
   return (
-    <>
-      {!isAdmin && <Navbar />}
-      {!isAdmin && <CartFlightProvider />}
-      {isAdmin ? children : <PageTransition>{children}</PageTransition>}
-      {!isAdmin && <Footer />}
-    </>
+    <FreshMartAiProvider>
+      <Navbar />
+      <CartFlightProvider />
+      <PageTransition>{children}</PageTransition>
+      <FloatingAiWidget />
+      <Footer />
+    </FreshMartAiProvider>
   );
 }
 

@@ -137,7 +137,6 @@ const heroSlides: HeroSlideData[] = [
 
 /* ---- Rotational geometry helpers ---- */
 const R = 260; // large enough to clear every corner of the hero at any aspect ratio
-const ease = [0.22, 1, 0.36, 1] as const;
 const sweepEase = [0.42, 0, 0.2, 1] as const;
 
 /** Point on circle centered at (0,0); 0 deg = straight up (12 o'clock), + = clockwise. */
@@ -658,10 +657,11 @@ export default function HeroBanner({
     else progress.set(value);
   });
 
+  const outgoingScale = useTransform(wipe, [0, 1], [1, 0.97]);
+
   if (!count) return null;
   const activeSlide = slides[(transition ? transition.to : index) % count];
   const baseSlide = slides[(transition ? transition.from : index) % count];
-  const outgoingScale = useTransform(wipe, [0, 1], [1, 0.97]);
 
   return (
     <MotionConfig reducedMotion="user">

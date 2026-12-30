@@ -929,7 +929,7 @@ export default function CustomerDashboard({
     'shopping-lists': 'Organize ingredients and send matched items straight to your cart.',
   };
 
-  const renderSidebarNav = () => (
+  const renderSidebarNav = (scope: 'mobile' | 'desktop') => (
     <div className="flex h-full flex-col">
       <div className="mb-5 border-b border-[#E5EBE2] pb-4">
         <Link href="/" className="mb-4 inline-flex items-center gap-2">
@@ -970,7 +970,7 @@ export default function CustomerDashboard({
               >
                 {active && (
                   <motion.span
-                    layoutId="dashboard-tab-glide"
+                    layoutId={`dashboard-tab-glide-${scope}`}
                     transition={SPRING_SNAPPY}
                     aria-hidden="true"
                     className="absolute inset-0 -z-10 rounded-xl bg-[#193F2D] shadow-sm"
@@ -1015,7 +1015,7 @@ export default function CustomerDashboard({
               >
                 {active && (
                   <motion.span
-                    layoutId="dashboard-tab-glide"
+                    layoutId={`dashboard-tab-glide-${scope}`}
                     transition={SPRING_SNAPPY}
                     aria-hidden="true"
                     className="absolute inset-0 -z-10 rounded-xl bg-[#193F2D] shadow-sm"
@@ -1101,7 +1101,7 @@ export default function CustomerDashboard({
                     <X size={16} />
                   </button>
                 </div>
-                {renderSidebarNav()}
+                {renderSidebarNav('mobile')}
               </motion.aside>
             </div>
           )}
@@ -1111,7 +1111,7 @@ export default function CustomerDashboard({
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[248px_1fr] lg:gap-7">
           {/* Desktop Sidebar */}
           <aside className="sticky top-24 hidden rounded-2xl border border-[#E5EBE2] bg-white p-5 shadow-[0_1px_2px_rgba(25,63,45,0.04)] lg:block">
-            {renderSidebarNav()}
+            {renderSidebarNav('desktop')}
           </aside>
 
           {/* Active Section Content */}

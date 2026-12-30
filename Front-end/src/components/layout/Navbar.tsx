@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect, useRef, useCallback, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useAnimation } from 'framer-motion';
 import {
   Search,
   ShoppingBag,
@@ -77,13 +77,14 @@ export default function Navbar() {
 
   // Cart quantity & bounce
   const [cartCount, setCartCount] = useState(0);
-  const [cartBounceKey, setCartBounceKey] = useState(0);
+  const cartBounceControls = useAnimation();
 
   // Scroll-aware header, mega menu & spotlight search
   const [scrolled, setScrolled] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const megaTimerRef = useRef<number | null>(null);
+  const announcementTimerRef = useRef<number | null>(null);
 
   // Firebase authentication state
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -119,11 +120,21 @@ export default function Navbar() {
     const links = showDashboard ? [...navLinks, dashboardNavLink] : navLinks;
     const activeIndex = links.findIndex((link) => isActive(link.href));
     const activeEl = linkRefs.current[activeIndex];
+    const navEl = navRef.current;
 
-    if (activeEl) {
+    if (activeEl && navEl) {
+      const navRect = navEl.getBoundingClientRect();
+      const linkRect = activeEl.getBoundingClientRect();
+      // Measure relative to nav container so MagneticElement transforms cannot shift offsetParent
+      const wrapperEl = activeEl.parentElement;
+      const baseLeft =
+        wrapperEl && wrapperEl !== navEl
+          ? wrapperEl.offsetLeft
+          : linkRect.left - navRect.left;
+
       setPillStyle({
-        left: activeEl.offsetLeft,
-        width: activeEl.offsetWidth,
+        left: baseLeft,
+        width: linkRect.width || activeEl.offsetWidth,
         opacity: 1,
       });
     } else {
@@ -199,7 +210,10 @@ export default function Navbar() {
     });
 
     const handleBounce = () => {
-      setCartBounceKey((k) => k + 1);
+      void cartBounceControls.start({
+        scale: [1, 1.14, 0.94, 1.04, 1],
+        transition: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
+      });
     };
 
     window.addEventListener(CART_BOUNCE_EVENT, handleBounce);
@@ -208,7 +222,7 @@ export default function Navbar() {
       unsubscribe();
       window.removeEventListener(CART_BOUNCE_EVENT, handleBounce);
     };
-  }, [refreshCartCount, currentUser]);
+  }, [refreshCartCount, currentUser, cartBounceControls]);
 
   // Scroll-aware navbar state
   useEffect(() => {
@@ -321,13 +335,27 @@ export default function Navbar() {
     const interval = setInterval(() => {
       setIsFading(true);
 
-      setTimeout(() => {
+      if (announcementTimerRef.current !== null) {
+        window.clearTimeout(announcementTimerRef.current);
+      }
+      announcementTimerRef.current = window.setTimeout(() => {
         setAnnouncementIdx((prev) => (prev + 1) % announcements.length);
         setIsFading(false);
+        announcementTimerRef.current = null;
       }, 250);
     }, 3000);
 
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      if (announcementTimerRef.current !== null) {
+        window.clearTimeout(announcementTimerRef.current);
+        announcementTimerRef.current = null;
+      }
+      if (megaTimerRef.current !== null) {
+        window.clearTimeout(megaTimerRef.current);
+        megaTimerRef.current = null;
+      }
+    };
   }, []);
 
   return (
@@ -386,6 +414,11 @@ export default function Navbar() {
               if (megaTimerRef.current) {
                 window.clearTimeout(megaTimerRef.current);
                 megaTimerRef.current = null;
+              }
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                setMegaOpen(false);
               }
             }}
           >
@@ -522,16 +555,7 @@ export default function Navbar() {
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* Cart */}
             <MagneticElement strength={0.18} maxOffset={5}>
-              <motion.div
-                key={`cart-bounce-${cartBounceKey}-${cartCount}`}
-                initial={cartBounceKey > 0 || cartCount > 0 ? { scale: 1 } : false}
-                animate={
-                  cartBounceKey > 0
-                    ? { scale: [1, 1.14, 0.94, 1.04, 1] }
-                    : { scale: 1 }
-                }
-                transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
-              >
+              <motion.div animate={cartBounceControls}>
                 <Link
                   href="/cart"
                   data-cart-target="true"

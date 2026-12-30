@@ -77,8 +77,11 @@ function normalizeCartItems(data: ApiCartResponse): CartItem[] {
           item.brand ||
           'General';
 
+    const resolvedProductId = item.product_id || item.product?.id;
+
     return {
       id: String(item.id),
+      productId: resolvedProductId ? String(resolvedProductId) : undefined,
       name: item.product_name || item.product?.name || item.name || 'Product',
       category,
       price: Number(item.price),
@@ -382,71 +385,113 @@ export default function Page() {
                   </div>
 
                   <div className="divide-y divide-border-subtle px-6">
-                    {items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center"
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-4">
-                          {item.image ? (
-                            <img
-                              src={item.image}
-                              alt={item.name}
-                              className="h-20 w-20 shrink-0 rounded-xl bg-page-bg object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-page-bg">
-                              <ShoppingBag
-                                size={25}
-                                className="text-text-secondary"
-                              />
-                            </div>
-                          )}
+                    {items.map((item) => {
+                      const targetProductId =
+                        cartMode === 'guest'
+                          ? (item.productId || item.id).trim()
+                          : (item.productId || '').trim();
+                      const productHref = targetProductId
+                        ? `/products/${encodeURIComponent(targetProductId)}`
+                        : null;
 
-                          <div className="min-w-0">
-                            <p className="mb-1 text-xs text-text-secondary">
-                              {item.category}
-                            </p>
-                            <h3 className="font-semibold text-text-heading">
-                              {item.name}
-                            </h3>
-                            <p className="mt-1 text-sm font-semibold text-brand-teal">
-                              ৳{item.price}
-                              <span className="font-normal text-text-secondary">
-                                {' '}
-                                / unit
-                              </span>
-                            </p>
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-4">
+                            {productHref ? (
+                              <Link
+                                href={productHref}
+                                aria-label={`View details for ${item.name}`}
+                                className="group/thumb block h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-xl bg-page-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-teal"
+                              >
+                                {item.image ? (
+                                  <img
+                                    src={item.image}
+                                    alt={item.name}
+                                    className="h-full w-full object-cover transition-transform duration-300 group-hover/thumb:scale-105"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center transition-colors group-hover/thumb:bg-soft-aqua/40">
+                                    <ShoppingBag
+                                      size={25}
+                                      className="text-text-secondary transition-colors group-hover/thumb:text-brand-teal"
+                                    />
+                                  </div>
+                                )}
+                              </Link>
+                            ) : item.image ? (
+                              <img
+                                src={item.image}
+                                alt={item.name}
+                                className="h-20 w-20 shrink-0 rounded-xl bg-page-bg object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-page-bg">
+                                <ShoppingBag
+                                  size={25}
+                                  className="text-text-secondary"
+                                />
+                              </div>
+                            )}
+
+                            <div className="min-w-0">
+                              <p className="mb-1 text-xs text-text-secondary">
+                                {item.category}
+                              </p>
+                              {productHref ? (
+                                <Link
+                                  href={productHref}
+                                  className="inline-block cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-teal"
+                                >
+                                  <h3 className="font-semibold text-text-heading transition-colors hover:text-brand-teal hover:underline hover:underline-offset-2">
+                                    {item.name}
+                                  </h3>
+                                </Link>
+                              ) : (
+                                <h3 className="font-semibold text-text-heading">
+                                  {item.name}
+                                </h3>
+                              )}
+                              <p className="mt-1 text-sm font-semibold text-brand-teal">
+                                ৳{item.price}
+                                <span className="font-normal text-text-secondary">
+                                  {' '}
+                                  / unit
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-4 sm:justify-end">
+                            <QuantitySpring
+                              compact
+                              value={item.quantity}
+                              min={0}
+                              disabled={busyItemIds.includes(item.id)}
+                              onDecrement={() => updateQuantity(item.id, -1)}
+                              onIncrement={() => updateQuantity(item.id, 1)}
+                            />
+
+                            <PriceFlip
+                              value={item.price * item.quantity}
+                              className="w-20 justify-end text-right font-bold text-text-heading"
+                            />
+
+                            <button
+                              type="button"
+                              onClick={() => removeItem(item.id)}
+                              disabled={busyItemIds.includes(item.id)}
+                              aria-label={`Remove ${item.name}`}
+                              className="rounded-lg p-2 text-text-secondary transition hover:bg-error-soft hover:text-error disabled:opacity-40"
+                            >
+                              <Trash2 size={17} />
+                            </button>
                           </div>
                         </div>
-
-                        <div className="flex items-center justify-between gap-4 sm:justify-end">
-                          <QuantitySpring
-                            compact
-                            value={item.quantity}
-                            min={0}
-                            disabled={busyItemIds.includes(item.id)}
-                            onDecrement={() => updateQuantity(item.id, -1)}
-                            onIncrement={() => updateQuantity(item.id, 1)}
-                          />
-
-                          <PriceFlip
-                            value={item.price * item.quantity}
-                            className="w-20 justify-end text-right font-bold text-text-heading"
-                          />
-
-                          <button
-                            type="button"
-                            onClick={() => removeItem(item.id)}
-                            disabled={busyItemIds.includes(item.id)}
-                            aria-label={`Remove ${item.name}`}
-                            className="rounded-lg p-2 text-text-secondary transition hover:bg-error-soft hover:text-error disabled:opacity-40"
-                          >
-                            <Trash2 size={17} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="border-t border-border-subtle px-6 py-5">

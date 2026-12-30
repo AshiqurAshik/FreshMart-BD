@@ -25,6 +25,7 @@ import {
   TiltCard,
 } from '@/components/motion/MotionPrimitives';
 import GlobalLoader from '@/components/ui/GlobalLoader';
+import FoodPairingsSection from '@/components/ai/FoodPairingsSection';
 
 type Product = {
   id: string;
@@ -523,6 +524,8 @@ export default function ProductDetailsPage({
             </div>
           </div>
         </section>
+
+        <FoodPairingsSection productId={product.id} />
       </div>
     </main>
   );

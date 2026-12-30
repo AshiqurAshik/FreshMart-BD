@@ -1,5 +1,6 @@
 export type CartItem = {
   id: string;
+  productId?: string;
   name: string;
   category: string;
   price: number;

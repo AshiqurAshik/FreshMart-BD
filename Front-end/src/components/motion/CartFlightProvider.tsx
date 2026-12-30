@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ShoppingBag } from 'lucide-react';
@@ -59,6 +59,7 @@ export default function CartFlightProvider() {
   const mounted = useIsClient();
   const [flights, setFlights] = useState<ActiveFlight[]>([]);
   const reduced = useReducedMotion();
+  const timersRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     if (reduced) return;
@@ -85,13 +86,20 @@ export default function CartFlightProvider() {
 
       setFlights((prev) => [...prev.slice(-3), flight]);
 
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        timersRef.current.delete(timer);
         setFlights((prev) => prev.filter((item) => item.id !== id));
       }, 760);
+      timersRef.current.add(timer);
     };
 
+    const timers = timersRef.current;
     window.addEventListener(CART_FLIGHT_EVENT, handleFlight);
-    return () => window.removeEventListener(CART_FLIGHT_EVENT, handleFlight);
+    return () => {
+      window.removeEventListener(CART_FLIGHT_EVENT, handleFlight);
+      timers.forEach((t) => window.clearTimeout(t));
+      timers.clear();
+    };
   }, [reduced]);
 
   if (!mounted || reduced) return null;

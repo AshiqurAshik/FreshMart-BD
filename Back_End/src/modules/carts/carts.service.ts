@@ -23,6 +23,7 @@ export class CartsService {
     try {
       const items = await this.cartRepository.find({
         where: { user: { id: userId } },
+        relations: ["product"],
       });
       return this.calculateTotals(items);
     } catch (error) {
@@ -124,10 +125,14 @@ export class CartsService {
   }
 
   private calculateTotals(items: Cart[]) {
-    const cart_items = items.map((item) => ({
-      ...item,
-      line_total: Number(item.price) * item.quantity,
-    }));
+    const cart_items = items.map((item) => {
+      const { product, ...rest } = item;
+      return {
+        ...rest,
+        product_id: product?.id ?? null,
+        line_total: Number(item.price) * item.quantity,
+      };
+    });
     const subtotal = cart_items.reduce(
       (sum, item) => sum + item.line_total,
       0,

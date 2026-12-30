@@ -1,11 +1,21 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Package, ShoppingCart, X } from 'lucide-react';
 import { SPRING_FLUID } from '@/lib/motion';
+import {
+  LiquidHeartButton,
+  PriceFlip,
+  ProgressButton,
+  QuantitySpring,
+} from '@/components/motion/MotionPrimitives';
+import { useWishlist } from '@/lib/wishlist';
+import { getCartItems, replaceCartItems } from '@/lib/cart';
+import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
+import { notify } from '@/components/ui/ToastProvider';
 
 const emptySubscribe = () => () => {};
 const useIsClient = () =>
@@ -14,16 +24,6 @@ const useIsClient = () =>
     () => true,
     () => false,
   );
-import {
-  LiquidHeartButton,
-  PriceFlip,
-  ProgressButton,
-  QuantitySpring,
-} from '@/components/motion/MotionPrimitives';
-import { useWishlist } from '@/lib/wishlist';
-import { addToCart } from '@/lib/cart';
-import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
-import { notify } from '@/components/ui/ToastProvider';
 
 export type QuickViewProduct = {
   id: string;
@@ -55,6 +55,7 @@ export default function QuickViewModal({
   const [activeImage, setActiveImage] = useState('');
   const [addState, setAddState] = useState<'idle' | 'loading' | 'success'>('idle');
   const [prevProductId, setPrevProductId] = useState<string | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
 
   const currentProductId = product?.id ?? null;
   if (currentProductId !== prevProductId) {
@@ -63,6 +64,14 @@ export default function QuickViewModal({
     setActiveImage(product?.image_url || '');
     setAddState('idle');
   }
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, [currentProductId]);
 
   useEffect(() => {
     if (!product) return;
@@ -108,15 +117,29 @@ export default function QuickViewModal({
           typeof message === 'string' &&
           message.toLowerCase().includes('please log in to add products')
         ) {
-          for (let i = 0; i < quantity; i += 1) {
-            addToCart({
-              id: product.id,
-              name: product.name,
-              category: product.category?.name || product.brand || 'General',
-              price: Number(product.price),
-              image: product.image_url || '',
-            });
-          }
+          const currentItems = getCartItems();
+          const existing = currentItems.find((item) => item.id === product.id);
+          const updated = existing
+            ? currentItems.map((item) =>
+                item.id === product.id
+                  ? {
+                      ...item,
+                      quantity: Math.min(product.stock, item.quantity + quantity),
+                    }
+                  : item,
+              )
+            : [
+                ...currentItems,
+                {
+                  id: product.id,
+                  name: product.name,
+                  category: product.category?.name || product.brand || 'General',
+                  price: Number(product.price),
+                  quantity,
+                  image: product.image_url || '',
+                },
+              ];
+          replaceCartItems(updated);
         } else {
           throw new Error(
             typeof message === 'string'
@@ -131,7 +154,13 @@ export default function QuickViewModal({
       triggerCartFlight(sourceEl, product.image_url);
       setAddState('success');
       notify.success(`${product.name} added to your cart.`);
-      setTimeout(() => setAddState('idle'), 1400);
+      if (resetTimerRef.current !== null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+      resetTimerRef.current = window.setTimeout(() => {
+        setAddState('idle');
+        resetTimerRef.current = null;
+      }, 1400);
     } catch (err) {
       setAddState('idle');
       notify.error(

@@ -18,6 +18,7 @@ import {
   KeyRound,
   Settings,
   LogOut,
+  UtensilsCrossed,
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import {
@@ -44,6 +45,11 @@ const menuItems = [
     name: "Cancellation Requests",
     href: "/admin/cancellation-requests",
     icon: Ban,
+  },
+  {
+    name: "Food Pairings",
+    href: "/admin/food-pairings",
+    icon: UtensilsCrossed,
   },
 ];
 

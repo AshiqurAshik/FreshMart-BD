@@ -18,6 +18,8 @@ import { TinyPlatesModule } from "./modules/tiny-plates/tiny-plates.module";
 import { MealPlansModule } from "./modules/meal-plans/meal-plans.module";
 import { ShoppingListsModule } from "./modules/shopping-lists/shopping-lists.module";
 import { DashboardModule } from "./modules/dashboard/dashboard.module";
+import { FoodPairingsModule } from "./modules/food-pairings/food-pairings.module";
+import { AiModule } from "./modules/ai/ai.module";
 
 @Module({
   imports: [
@@ -55,6 +57,8 @@ import { DashboardModule } from "./modules/dashboard/dashboard.module";
     MealPlansModule,
     ShoppingListsModule,
     DashboardModule,
+    FoodPairingsModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
