@@ -25,6 +25,7 @@ const MOCK_PRODUCTS: Product[] = [
     description: "5kg aged rice",
     image_url: null,
     price: 450,
+    discount_percentage: 0,
     stock: 10,
     unit: "5kg",
   },
@@ -38,6 +39,7 @@ const MOCK_PRODUCTS: Product[] = [
     description: "Budget rice",
     image_url: null,
     price: 360,
+    discount_percentage: 0,
     stock: 20,
     unit: "5kg",
   },
@@ -51,6 +53,7 @@ const MOCK_PRODUCTS: Product[] = [
     description: "Fresh milk",
     image_url: null,
     price: 100,
+    discount_percentage: 25,
     stock: 3,
     unit: "1L",
   },
@@ -64,6 +67,7 @@ const MOCK_PRODUCTS: Product[] = [
     description: "Penne",
     image_url: null,
     price: 180,
+    discount_percentage: 50,
     stock: 0,
     unit: "500g",
   },
@@ -113,8 +117,8 @@ describe("FreshMart AI - Tools & Validation", () => {
     )) as any;
 
     expect(result.budget).toBe(1000);
-    expect(result.total_spent).toBe(450 + 300); // 750
-    expect(result.remaining_budget).toBe(250);
+    expect(result.total_spent).toBe(450 + 225); // 450 + (75 * 3) = 675 (25% off 100 = 75)
+    expect(result.remaining_budget).toBe(325);
     expect(result.over_budget).toBe(false);
     expect(result.items).toHaveLength(2);
     expect(result.items[0].cheaper_alternative?.id).toBe(PROD_2);
@@ -148,8 +152,74 @@ describe("FreshMart AI - Tools & Validation", () => {
 
     expect(result.added_to_cart).toBe(false);
     expect(result.requires_confirmation).toBe(true);
-    expect(result.proposal.estimated_total).toBe(200);
+    expect(result.proposal.estimated_total).toBe(150); // 2 * 75 (25% off 100)
     expect(ctx.pendingCartAction).not.toBeNull();
+  });
+
+  it("serializes discounted products accurately and executes get_discounted_products with filtering and sorting", async () => {
+    const queryCalls: Array<{ method: string; args: unknown[] }> = [];
+    const mockQb = {
+      leftJoinAndSelect: jest.fn().mockReturnThis(),
+      andWhere: jest.fn(function (this: any, ...args: unknown[]) {
+        queryCalls.push({ method: "andWhere", args });
+        return this;
+      }),
+      orderBy: jest.fn(function (this: any, ...args: unknown[]) {
+        queryCalls.push({ method: "orderBy", args });
+        return this;
+      }),
+      addSelect: jest.fn().mockReturnThis(),
+      addOrderBy: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getMany: jest.fn(async () => [MOCK_PRODUCTS[2]]), // Farm Milk (25% off 100 => 75)
+    };
+    const repo = {
+      createQueryBuilder: jest.fn(() => mockQb),
+    } as unknown as Repository<Product>;
+
+    const tools = new AiToolsService(
+      repo,
+      {} as Repository<Category>,
+      {} as FoodPairingsService,
+      {} as AiPreferencesService,
+    );
+    const ctx = tools.createExecutionContext("user-1");
+
+    const result = (await tools.executeTool(
+      "get_discounted_products",
+      {
+        category: "Dairy",
+        max_price: 100,
+        min_discount: 20,
+        sort_by: "highest_discount",
+      },
+      ctx,
+    )) as any;
+
+    expect(result.count).toBe(1);
+    expect(result.products[0]).toMatchObject({
+      id: PROD_3,
+      original_price: 100,
+      discount_percentage: 25,
+      discounted_price: 75,
+      savings_amount: 25,
+      price: 75,
+      in_stock: true,
+    });
+    expect(
+      queryCalls.some(
+        (c) =>
+          c.method === "andWhere" &&
+          String(c.args[0]).includes("discount_percentage, 0) > 0"),
+      ),
+    ).toBe(true);
+    expect(
+      queryCalls.some(
+        (c) =>
+          c.method === "orderBy" &&
+          String(c.args[0]).includes("discount_percentage"),
+      ),
+    ).toBe(true);
   });
 
   it("refuses to propose saving preferences for guest users", () => {

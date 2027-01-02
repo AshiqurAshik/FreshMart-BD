@@ -5,8 +5,10 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Eye, Loader2, ShoppingBag } from 'lucide-react';
 import { addToCart } from '@/lib/cart';
+import { formatBDT, getProductDiscountInfo } from '@/lib/discount';
 import { useWishlist } from '@/lib/wishlist';
 import { notify } from '@/components/ui/ToastProvider';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
 import {
   ImageReveal,
@@ -27,6 +29,7 @@ type Product = {
   image_url?: string | null;
   secondary_img_url?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   stock: number;
   unit: string;
   category?: {
@@ -134,11 +137,17 @@ export default function FeaturedProducts() {
           typeof message === 'string' &&
           message.toLowerCase().includes('please log in to add products')
         ) {
+          const discountInfo = getProductDiscountInfo(
+            product.price,
+            product.discount_percentage,
+          );
           addToCart({
             id: product.id,
             name: product.name,
             category: product.category?.name || product.brand || 'General',
-            price: Number(product.price),
+            price: discountInfo.discountedPrice,
+            originalPrice: discountInfo.originalPrice,
+            discountPercentage: discountInfo.discountPercentage,
             image: product.image_url || '',
           });
 
@@ -269,6 +278,10 @@ export default function FeaturedProducts() {
               const isAdded = addedIds.includes(product.id);
               const isAdding = addingId === product.id;
               const wished = wishlist.has(product.id);
+              const discountInfo = getProductDiscountInfo(
+                product.price,
+                product.discount_percentage,
+              );
 
               return (
                 <motion.div key={product.id} variants={cardVariants} className="h-full">
@@ -276,7 +289,12 @@ export default function FeaturedProducts() {
                     <article className="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-border-subtle bg-card-surface shadow-[0_4px_20px_var(--shadow-brand)] transition-[border-color,box-shadow] duration-300 ease-out hover:border-brand-teal hover:shadow-[0_20px_38px_var(--shadow-brand-md)]">
                       {/* Product Image */}
                       <div className="p-3 pb-0">
-                        <div className="relative aspect-[4/3.8] w-full overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle">
+                        <div className="relative">
+                          <CircularDiscountBadge
+                            discountPercentage={discountInfo.discountPercentage}
+                            size="md"
+                          />
+                          <div className="relative aspect-[4/3.8] w-full overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle">
                           <Link
                             href={`/products/${product.id}`}
                             className="relative block h-full w-full"
@@ -306,8 +324,14 @@ export default function FeaturedProducts() {
                             )}
                           </Link>
 
-                          {/* Product Badge */}
-                          <div className="pointer-events-none absolute left-2.5 top-2.5">
+                          {/* Product Brand Badge */}
+                          <div
+                            className={`pointer-events-none absolute ${
+                              discountInfo.hasDiscount
+                                ? 'bottom-2.5 right-2.5'
+                                : 'left-2.5 top-2.5'
+                            }`}
+                          >
                             <span className="rounded-full bg-text-heading/90 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.1em] text-soft-aqua backdrop-blur-md">
                               {product.brand || 'Fresh'}
                             </span>
@@ -327,7 +351,7 @@ export default function FeaturedProducts() {
                                 const res = wishlist.toggle({
                                   id: product.id,
                                   name: product.name,
-                                  price: Number(product.price),
+                                  price: discountInfo.discountedPrice,
                                   unit: product.unit,
                                   brand: product.brand,
                                   image_url: product.image_url,
@@ -355,6 +379,7 @@ export default function FeaturedProducts() {
                           <span className="pointer-events-none absolute bottom-2.5 left-2.5 rounded-lg border border-border-subtle bg-card-surface/95 px-2.5 py-0.5 text-[11px] font-bold text-text-heading backdrop-blur-sm transition-transform duration-300 ease-out group-hover:-translate-y-0.5">
                             {product.unit}
                           </span>
+                          </div>
                         </div>
 
                         {/* Product Name */}
@@ -376,15 +401,28 @@ export default function FeaturedProducts() {
                       {/* Footer */}
                       <div className="flex items-center justify-between gap-2 border-t border-border-subtle bg-page-bg px-4 py-3">
                         <div className="flex flex-col">
-                          <PriceFlip
-                            value={Number(product.price)}
-                            prefix="৳ "
-                            className="text-base font-black leading-none text-text-heading"
-                          />
+                          <div className="flex flex-wrap items-baseline gap-1.5">
+                            <PriceFlip
+                              value={discountInfo.discountedPrice}
+                              prefix="৳ "
+                              className="text-base font-black leading-none text-text-heading"
+                            />
+                            {discountInfo.hasDiscount && (
+                              <span className="text-[11px] font-semibold leading-none text-text-secondary line-through">
+                                ৳ {formatBDT(discountInfo.originalPrice)}
+                              </span>
+                            )}
+                          </div>
 
-                          <span className="mt-1 text-[10px] font-semibold leading-none text-brand-teal">
-                            {product.stock > 0 ? 'Fresh stock' : 'Out of stock'}
-                          </span>
+                          {discountInfo.hasDiscount ? (
+                            <span className="mt-1 text-[10px] font-bold leading-none text-[#e11d48]">
+                              Save ৳{formatBDT(discountInfo.discountAmount)}
+                            </span>
+                          ) : (
+                            <span className="mt-1 text-[10px] font-semibold leading-none text-brand-teal">
+                              {product.stock > 0 ? 'Fresh stock' : 'Out of stock'}
+                            </span>
+                          )}
                         </div>
 
                         {/* Add to Cart */}

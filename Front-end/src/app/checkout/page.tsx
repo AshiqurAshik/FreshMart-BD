@@ -6,6 +6,15 @@ import { motion } from 'framer-motion';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 import { getCartItems, syncGuestCartToServer } from '@/lib/cart';
 import {
+  clearStoredPromoCode,
+  formatDiscountPercent,
+  getStoredPromoCode,
+  normalizePromoCode,
+  roundMoney,
+  setStoredPromoCode,
+  type AppliedPromo,
+} from '@/lib/discount';
+import {
   PriceFlip,
   ProgressButton,
 } from '@/components/motion/MotionPrimitives';
@@ -26,6 +35,9 @@ import {
   CreditCard,
   Banknote,
   Printer,
+  Tag,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
 
 type Address = {
@@ -46,6 +58,11 @@ type CartItem = {
   image_url?: string | null;
   brand?: string | null;
   price: number | string;
+  original_price?: number | string;
+  discount_percentage?: number | string;
+  discounted_price?: number | string;
+  discount_amount?: number | string;
+  original_line_total?: number | string;
   quantity: number;
   line_total?: number | string;
 };
@@ -58,6 +75,9 @@ type InvoiceData = {
   address: Address;
   items: CartItem[];
   subtotal: number;
+  productDiscountAmount: number;
+  promoCode: string | null;
+  promoDiscountAmount: number;
   deliveryCharge: number;
   total: number;
   paymentMethod: PaymentMethod;
@@ -120,6 +140,10 @@ export default function Page() {
 
   const [form, setForm] = useState(initialForm);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('COD');
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState('');
 
   const [showDemoPayment, setShowDemoPayment] = useState(false);
   const [invoice, setInvoice] = useState<InvoiceData | null>(null);
@@ -216,12 +240,140 @@ export default function Page() {
     loadCheckoutData();
   }, []);
 
-  const subtotal = cartItems.reduce(
-    (sum, item) =>
-      sum +
-      Number(item.line_total ?? Number(item.price) * Number(item.quantity)),
-    0,
+  const originalSubtotal = roundMoney(
+    cartItems.reduce(
+      (sum, item) =>
+        sum +
+        Number(
+          item.original_line_total ??
+            Number(item.original_price ?? item.price) * Number(item.quantity),
+        ),
+      0,
+    ),
   );
+
+  const discountedSubtotal = roundMoney(
+    cartItems.reduce(
+      (sum, item) =>
+        sum +
+        Number(item.line_total ?? Number(item.price) * Number(item.quantity)),
+      0,
+    ),
+  );
+
+  const productDiscountAmount = roundMoney(
+    Math.max(0, originalSubtotal - discountedSubtotal),
+  );
+
+  async function applyPromoCode(rawCode: string, silent = false) {
+    const normalized = normalizePromoCode(rawCode);
+    if (!normalized) {
+      if (!silent) setPromoError('Please enter a promo code.');
+      return;
+    }
+    if (!silent && appliedPromo && appliedPromo.code === normalized) {
+      setPromoError(`Promo code ${normalized} is already applied.`);
+      return;
+    }
+
+    try {
+      if (!silent) {
+        setPromoLoading(true);
+        setPromoError('');
+      }
+
+      const response = await fetch('/api/orders/validate-promo', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: normalized }),
+      });
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        const message = Array.isArray(data?.message)
+          ? data.message.join(' ')
+          : typeof data?.message === 'string'
+            ? data.message
+            : 'Invalid promo code.';
+        setAppliedPromo(null);
+        clearStoredPromoCode();
+        if (!silent) setPromoError(message);
+        return;
+      }
+
+      setAppliedPromo({
+        code: String(data.code),
+        discount_percentage: Number(data.discount_percentage),
+        eligible_subtotal: Number(data.eligible_subtotal),
+        discount_amount: Number(data.discount_amount),
+        message: String(data.message || `Promo code ${data.code} applied!`),
+      });
+      setPromoCodeInput(String(data.code));
+      setStoredPromoCode(String(data.code));
+      setPromoError('');
+    } catch {
+      if (!silent) {
+        setPromoError('Unable to validate promo code right now.');
+      }
+    } finally {
+      if (!silent) setPromoLoading(false);
+    }
+  }
+
+  function removePromoCode() {
+    setAppliedPromo(null);
+    setPromoCodeInput('');
+    setPromoError('');
+    clearStoredPromoCode();
+  }
+
+  useEffect(() => {
+    if (pageLoading || cartItems.length === 0) return;
+    const savedCode = getStoredPromoCode();
+    if (!savedCode) return;
+
+    let active = true;
+    fetch('/api/orders/validate-promo', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: savedCode }),
+    })
+      .then(async (response) => {
+        if (!active) return;
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) {
+          setAppliedPromo(null);
+          clearStoredPromoCode();
+          return;
+        }
+        setAppliedPromo({
+          code: String(data.code),
+          discount_percentage: Number(data.discount_percentage),
+          eligible_subtotal: Number(data.eligible_subtotal),
+          discount_amount: Number(data.discount_amount),
+          message: String(data.message || `Promo code ${data.code} applied!`),
+        });
+        setPromoCodeInput(String(data.code));
+        setStoredPromoCode(String(data.code));
+        setPromoError('');
+      })
+      .catch(() => {
+        // Ignore transient network errors during background promo restore.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [pageLoading, cartItems.length]);
+
+  const promoDiscountAmount = appliedPromo
+    ? roundMoney(
+        discountedSubtotal * (appliedPromo.discount_percentage / 100),
+      )
+    : 0;
 
   const activeAddress = addresses.find(
     (address) => address.id === selectedAddress,
@@ -229,7 +381,9 @@ export default function Page() {
 
   const deliveryZone = activeAddress?.delivery_zone ?? form.delivery_zone;
   const deliveryCharge = deliveryZone === 'inside_dhaka' ? 60 : 120;
-  const total = subtotal + deliveryCharge;
+  const total = roundMoney(
+    Math.max(0, discountedSubtotal - promoDiscountAmount + deliveryCharge),
+  );
 
   function updateForm(field: keyof typeof form, value: string | boolean) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -315,6 +469,7 @@ export default function Page() {
           area: activeAddress.area,
           city: activeAddress.city,
           delivery_zone: activeAddress.delivery_zone,
+          ...(appliedPromo?.code ? { promo_code: appliedPromo.code } : {}),
         }),
       });
 
@@ -339,13 +494,23 @@ export default function Page() {
         date: new Date().toLocaleString('en-BD'),
         address: activeAddress,
         items: [...cartItems],
-        subtotal,
-        deliveryCharge,
-        total,
+        subtotal: Number(order.subtotal ?? originalSubtotal),
+        productDiscountAmount: Number(
+          order.product_discount_amount ?? productDiscountAmount,
+        ),
+        promoCode: order.promo_code ?? appliedPromo?.code ?? null,
+        promoDiscountAmount: Number(
+          order.promo_discount_amount ?? promoDiscountAmount,
+        ),
+        deliveryCharge: Number(order.delivery_charge ?? deliveryCharge),
+        total: Number(order.total_amount ?? total),
         paymentMethod,
         demoPaymentCompleted: false,
       };
 
+      clearStoredPromoCode();
+      setAppliedPromo(null);
+      setPromoCodeInput('');
       setInvoice(invoiceData);
 
       if (paymentMethod === 'COD') {
@@ -560,6 +725,25 @@ export default function Page() {
               <span>Subtotal</span>
               <span>৳{invoice.subtotal.toLocaleString('en-BD')}</span>
             </div>
+            {invoice.productDiscountAmount > 0 && (
+              <div className="flex justify-between text-sm text-[#245b3c]">
+                <span>Product discounts</span>
+                <span>
+                  -৳{invoice.productDiscountAmount.toLocaleString('en-BD')}
+                </span>
+              </div>
+            )}
+            {invoice.promoDiscountAmount > 0 && (
+              <div className="flex justify-between text-sm text-[#245b3c]">
+                <span>
+                  Promo discount
+                  {invoice.promoCode ? ` (${invoice.promoCode})` : ''}
+                </span>
+                <span>
+                  -৳{invoice.promoDiscountAmount.toLocaleString('en-BD')}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-sm text-[#829084]">
               <span>Delivery charge</span>
               <span>৳{invoice.deliveryCharge.toLocaleString('en-BD')}</span>
@@ -1107,13 +1291,33 @@ export default function Page() {
                         <p className="mt-1 text-xs text-[#94a095]">
                           {item.brand || 'FreshMart'}
                         </p>
-                        <p className="mt-2 text-sm font-semibold">
-                          ৳
-                          {Number(
-                            item.line_total ??
-                              Number(item.price) * item.quantity,
-                          ).toLocaleString('en-BD')}
-                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
+                          <span>
+                            ৳
+                            {Number(
+                              item.line_total ??
+                                Number(item.price) * item.quantity,
+                            ).toLocaleString('en-BD')}
+                          </span>
+                          {Number(item.discount_percentage ?? 0) > 0 &&
+                            Number(item.original_line_total ?? 0) >
+                              Number(item.line_total ?? 0) && (
+                              <>
+                                <span className="text-xs font-normal text-[#94a095] line-through">
+                                  ৳
+                                  {Number(
+                                    item.original_line_total,
+                                  ).toLocaleString('en-BD')}
+                                </span>
+                                <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-600">
+                                  {formatDiscountPercent(
+                                    item.discount_percentage,
+                                  )}
+                                  % OFF
+                                </span>
+                              </>
+                            )}
+                        </div>
                       </div>
                     </div>
                   ))}
@@ -1121,13 +1325,95 @@ export default function Page() {
               )}
 
               <div className="border-t border-dashed border-[#e3eae0] pt-5">
+                <label className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#536456]">
+                  <Tag size={14} className="text-[#245b3c]" />
+                  Promo code
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={promoCodeInput}
+                    onChange={(e) => {
+                      setPromoCodeInput(e.target.value);
+                      if (promoError) setPromoError('');
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void applyPromoCode(promoCodeInput);
+                      }
+                    }}
+                    placeholder="Enter code (e.g. ASHIK)"
+                    className="min-w-0 flex-1 rounded-xl border border-[#e4eae0] bg-[#fafcf8] px-3 py-2.5 text-sm uppercase text-[#193b2b] outline-none placeholder:normal-case placeholder:text-[#b1bbb0] focus:border-[#6a9b65]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void applyPromoCode(promoCodeInput)}
+                    disabled={promoLoading || cartItems.length === 0}
+                    className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-[#f0f6ec] px-4 text-sm font-semibold text-[#245b3c] transition hover:bg-[#e1eed9] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {promoLoading ? (
+                      <Loader2 size={15} className="animate-spin" />
+                    ) : (
+                      'Apply'
+                    )}
+                  </button>
+                </div>
+
+                {appliedPromo && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <CheckCircle2 size={13} className="shrink-0" />
+                      {appliedPromo.code} (
+                      {formatDiscountPercent(appliedPromo.discount_percentage)}%
+                      off) applied
+                    </span>
+                    <button
+                      type="button"
+                      onClick={removePromoCode}
+                      aria-label={`Remove promo code ${appliedPromo.code}`}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 font-bold text-rose-600 transition hover:bg-rose-50"
+                    >
+                      <X size={12} />
+                      Remove
+                    </button>
+                  </div>
+                )}
+
+                {promoError && (
+                  <p role="alert" className="mt-2 text-xs font-medium text-red-600">
+                    {promoError}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-3 border-t border-dashed border-[#e3eae0] pt-5">
                 <div className="flex justify-between text-sm text-[#829084]">
                   <span>Subtotal</span>
                   <span className="font-medium text-[#294333]">
-                    ৳{subtotal.toLocaleString('en-BD')}
+                    ৳{originalSubtotal.toLocaleString('en-BD')}
                   </span>
                 </div>
-                <div className="mt-4 flex justify-between text-sm text-[#829084]">
+                {productDiscountAmount > 0 && (
+                  <div className="flex justify-between text-sm text-[#245b3c]">
+                    <span>Product discounts</span>
+                    <span className="font-medium">
+                      -৳{productDiscountAmount.toLocaleString('en-BD')}
+                    </span>
+                  </div>
+                )}
+                {appliedPromo && (
+                  <div className="flex justify-between text-sm text-[#245b3c]">
+                    <span>
+                      Promo ({appliedPromo.code} ·{' '}
+                      {formatDiscountPercent(appliedPromo.discount_percentage)}%)
+                    </span>
+                    <span className="font-medium">
+                      -৳{promoDiscountAmount.toLocaleString('en-BD')}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between text-sm text-[#829084]">
                   <span>Delivery fee</span>
                   <span className="font-medium text-[#294333]">
                     ৳{deliveryCharge.toLocaleString('en-BD')}

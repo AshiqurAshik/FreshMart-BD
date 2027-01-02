@@ -11,6 +11,9 @@ import {
   ArrowRight,
   ShoppingBag,
   Tag,
+  X,
+  CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -24,6 +27,15 @@ import {
   removeFromCart,
   syncGuestCartToServer,
 } from '@/lib/cart';
+import {
+  clearStoredPromoCode,
+  formatDiscountPercent,
+  getStoredPromoCode,
+  normalizePromoCode,
+  roundMoney,
+  setStoredPromoCode,
+  type AppliedPromo,
+} from '@/lib/discount';
 import { triggerCartBounce } from '@/components/motion/CartFlightProvider';
 import {
   FloatingBreadcrumb,
@@ -45,6 +57,11 @@ type ApiCartItem = {
   brand?: string | null;
   category?: string | { name?: string };
   price: number | string;
+  original_price?: number | string;
+  discount_percentage?: number | string;
+  discounted_price?: number | string;
+  discount_amount?: number | string;
+  original_line_total?: number | string;
   quantity: number;
   image_url?: string | null;
   image?: string;
@@ -78,13 +95,18 @@ function normalizeCartItems(data: ApiCartResponse): CartItem[] {
           'General';
 
     const resolvedProductId = item.product_id || item.product?.id;
+    const effectivePrice = Number(item.discounted_price ?? item.price);
+    const originalPrice = Number(item.original_price ?? effectivePrice);
+    const discountPercentage = Number(item.discount_percentage ?? 0);
 
     return {
       id: String(item.id),
       productId: resolvedProductId ? String(resolvedProductId) : undefined,
       name: item.product_name || item.product?.name || item.name || 'Product',
       category,
-      price: Number(item.price),
+      price: effectivePrice,
+      originalPrice,
+      discountPercentage,
       quantity: Number(item.quantity),
       image: item.image_url || item.product?.image_url || item.image || '',
     };
@@ -99,6 +121,10 @@ export default function Page() {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [promoCode, setPromoCode] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<AppliedPromo | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState('');
+  const [promoSuccess, setPromoSuccess] = useState('');
   const [deliveryLocation, setDeliveryLocation] = useState<
     'inside' | 'outside'
   >('inside');
@@ -186,16 +212,211 @@ export default function Page() {
     };
   }, [cartMode]);
 
-  // Product calculations.
-  const subtotal = items.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0,
+  // Product calculations (product discounts applied first, promo code on discounted subtotal).
+  const originalSubtotal = roundMoney(
+    items.reduce(
+      (sum, item) => sum + (item.originalPrice ?? item.price) * item.quantity,
+      0,
+    ),
   );
+
+  const discountedSubtotal = roundMoney(
+    items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+  );
+
+  const productDiscountAmount = roundMoney(
+    Math.max(0, originalSubtotal - discountedSubtotal),
+  );
+
+  const validatePromoWithServer = useCallback(
+    async (
+      rawCode: string,
+      currentItems: CartItem[],
+      currentMode: CartMode,
+      silent = false,
+    ) => {
+      const normalized = normalizePromoCode(rawCode);
+      if (!normalized) {
+        if (!silent) {
+          setPromoError('Please enter a promo code.');
+          setPromoSuccess('');
+        }
+        return false;
+      }
+
+      if (currentItems.length === 0) {
+        if (!silent) {
+          setPromoError('Add items to your cart before applying a promo code.');
+          setPromoSuccess('');
+        }
+        return false;
+      }
+
+      try {
+        if (!silent) {
+          setPromoLoading(true);
+          setPromoError('');
+          setPromoSuccess('');
+        }
+
+        const payload =
+          currentMode === 'account'
+            ? { code: normalized }
+            : {
+                code: normalized,
+                items: currentItems.map((item) => ({
+                  product_id: item.productId || item.id,
+                  quantity: item.quantity,
+                })),
+              };
+
+        const response = await fetch('/api/orders/validate-promo', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await response.json().catch(() => null);
+
+        if (!response.ok) {
+          const message = Array.isArray(data?.message)
+            ? data.message.join(' ')
+            : typeof data?.message === 'string'
+              ? data.message
+              : 'Invalid promo code.';
+          setAppliedPromo(null);
+          clearStoredPromoCode();
+          if (!silent) {
+            setPromoError(message);
+            setPromoSuccess('');
+          }
+          return false;
+        }
+
+        setAppliedPromo({
+          code: String(data.code),
+          discount_percentage: Number(data.discount_percentage),
+          eligible_subtotal: Number(data.eligible_subtotal),
+          discount_amount: Number(data.discount_amount),
+          message: String(data.message || `Promo code ${data.code} applied!`),
+        });
+        setStoredPromoCode(String(data.code));
+        setPromoCode(String(data.code));
+        setPromoError('');
+        if (!silent) {
+          setPromoSuccess(
+            String(data.message || `Promo code ${data.code} applied!`),
+          );
+        }
+        return true;
+      } catch {
+        if (!silent) {
+          setPromoError('Unable to validate promo code right now.');
+          setPromoSuccess('');
+        }
+        return false;
+      } finally {
+        if (!silent) {
+          setPromoLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (cartMode === 'loading' || items.length === 0) {
+      return;
+    }
+
+    const codeToCheck = appliedPromo?.code || getStoredPromoCode();
+    if (!codeToCheck) return;
+
+    let active = true;
+    const payload =
+      cartMode === 'account'
+        ? { code: codeToCheck }
+        : {
+            code: codeToCheck,
+            items: items.map((item) => ({
+              product_id: item.productId || item.id,
+              quantity: item.quantity,
+            })),
+          };
+
+    fetch('/api/orders/validate-promo', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+      .then(async (response) => {
+        if (!active) return;
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !data) {
+          setAppliedPromo(null);
+          clearStoredPromoCode();
+          return;
+        }
+        setAppliedPromo({
+          code: String(data.code),
+          discount_percentage: Number(data.discount_percentage),
+          eligible_subtotal: Number(data.eligible_subtotal),
+          discount_amount: Number(data.discount_amount),
+          message: String(data.message || `Promo code ${data.code} applied!`),
+        });
+        setStoredPromoCode(String(data.code));
+        setPromoCode(String(data.code));
+        setPromoError('');
+      })
+      .catch(() => {
+        // Keep existing state on transient background re-validation error.
+      });
+
+    return () => {
+      active = false;
+    };
+    // Re-validate promo when cart contents or mode change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartMode, discountedSubtotal, items.length]);
+
+  const handleApplyPromo = async () => {
+    const normalized = normalizePromoCode(promoCode);
+    if (!normalized) {
+      setPromoError('Please enter a promo code.');
+      setPromoSuccess('');
+      return;
+    }
+    if (appliedPromo && appliedPromo.code === normalized) {
+      setPromoError(`Promo code ${normalized} is already applied.`);
+      setPromoSuccess('');
+      return;
+    }
+    await validatePromoWithServer(normalized, items, cartMode, false);
+  };
+
+  const handleRemovePromo = () => {
+    setAppliedPromo(null);
+    setPromoCode('');
+    setPromoError('');
+    setPromoSuccess('');
+    clearStoredPromoCode();
+  };
+
+  const promoDiscountAmount =
+    items.length > 0 && appliedPromo
+      ? roundMoney(
+          discountedSubtotal * (appliedPromo.discount_percentage / 100),
+        )
+      : 0;
 
   const deliveryFee =
     items.length > 0 ? (deliveryLocation === 'inside' ? 60 : 100) : 0;
 
-  const total = subtotal + deliveryFee;
+  const total = roundMoney(
+    Math.max(0, discountedSubtotal - promoDiscountAmount + deliveryFee),
+  );
 
   // Total quantity of all products.
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -454,13 +675,25 @@ export default function Page() {
                                   {item.name}
                                 </h3>
                               )}
-                              <p className="mt-1 text-sm font-semibold text-brand-teal">
-                                ৳{item.price}
+                              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                                <span className="font-semibold text-brand-teal">
+                                  ৳{item.price}
+                                </span>
+                                {(item.discountPercentage ?? 0) > 0 &&
+                                  (item.originalPrice ?? item.price) > item.price && (
+                                    <>
+                                      <span className="text-xs text-text-secondary line-through">
+                                        ৳{item.originalPrice}
+                                      </span>
+                                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-600">
+                                        {formatDiscountPercent(item.discountPercentage)}% OFF
+                                      </span>
+                                    </>
+                                  )}
                                 <span className="font-normal text-text-secondary">
-                                  {' '}
                                   / unit
                                 </span>
-                              </p>
+                              </div>
                             </div>
                           </div>
 
@@ -511,14 +744,37 @@ export default function Page() {
                     Order Summary
                   </h2>
 
-                  <div className="flex justify-between border-b border-border-subtle pb-5 text-sm">
-                    <span className="text-text-secondary">
-                      Subtotal ({totalItems} items)
-                    </span>
-                    <PriceFlip
-                      value={subtotal}
-                      className="font-semibold text-text-heading"
-                    />
+                  <div className="space-y-3 border-b border-border-subtle pb-5 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-text-secondary">
+                        Subtotal ({totalItems} items)
+                      </span>
+                      <PriceFlip
+                        value={originalSubtotal}
+                        className="font-semibold text-text-heading"
+                      />
+                    </div>
+
+                    {productDiscountAmount > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Product Discounts</span>
+                        <span className="font-semibold">
+                          -৳{productDiscountAmount.toLocaleString('en-BD')}
+                        </span>
+                      </div>
+                    )}
+
+                    {appliedPromo && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>
+                          Promo ({appliedPromo.code} ·{' '}
+                          {formatDiscountPercent(appliedPromo.discount_percentage)}% off)
+                        </span>
+                        <span className="font-semibold">
+                          -৳{promoDiscountAmount.toLocaleString('en-BD')}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Delivery Location */}
@@ -610,17 +866,62 @@ export default function Page() {
                       <input
                         type="text"
                         value={promoCode}
-                        onChange={(e) => setPromoCode(e.target.value)}
-                        placeholder="Enter code"
-                        className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-page-bg px-3 py-3 text-sm text-text-body outline-none placeholder:text-text-secondary focus:border-brand-teal"
+                        onChange={(e) => {
+                          setPromoCode(e.target.value);
+                          if (promoError) setPromoError('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            void handleApplyPromo();
+                          }
+                        }}
+                        placeholder="Enter code (e.g. ASHIK)"
+                        className="min-w-0 flex-1 rounded-xl border border-border-subtle bg-page-bg px-3 py-3 text-sm uppercase text-text-body outline-none placeholder:normal-case placeholder:text-text-secondary focus:border-brand-teal"
                       />
                       <button
                         type="button"
-                        className="rounded-xl bg-soft-aqua px-4 text-sm font-semibold text-brand-teal transition hover:bg-soft-aqua/80"
+                        onClick={() => void handleApplyPromo()}
+                        disabled={promoLoading}
+                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-soft-aqua px-4 text-sm font-semibold text-brand-teal transition hover:bg-soft-aqua/80 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        Apply
+                        {promoLoading ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          'Apply'
+                        )}
                       </button>
                     </div>
+
+                    {appliedPromo && (
+                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                        <span className="flex items-center gap-1.5 font-semibold">
+                          <CheckCircle2 size={14} className="shrink-0" />
+                          {appliedPromo.code} ({formatDiscountPercent(appliedPromo.discount_percentage)}% off) applied
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleRemovePromo}
+                          aria-label={`Remove promo code ${appliedPromo.code}`}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-bold text-rose-600 transition hover:bg-rose-50"
+                        >
+                          <X size={13} />
+                          Remove
+                        </button>
+                      </div>
+                    )}
+
+                    {promoError && (
+                      <p role="alert" className="mt-2 text-xs font-medium text-error">
+                        {promoError}
+                      </p>
+                    )}
+
+                    {!promoError && promoSuccess && !appliedPromo && (
+                      <p className="mt-2 text-xs font-medium text-emerald-700">
+                        {promoSuccess}
+                      </p>
+                    )}
                   </div>
 
                   {/* Total */}

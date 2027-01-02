@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Package } from 'lucide-react';
 import { getApiBaseUrl } from '@/lib/auth-server';
+import { formatBDT, getProductDiscountInfo } from '@/lib/discount';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 import {
   FloatingBreadcrumb,
   ImageReveal,
@@ -17,6 +19,7 @@ type Product = {
   image_url?: string | null;
   secondary_img_url?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   stock: number;
   unit: string;
   category_id?: string;
@@ -100,13 +103,22 @@ export default async function CategoryProductsPage({
           />
         ) : (
           <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
-            {filteredProducts.map((product) => (
+            {filteredProducts.map((product) => {
+              const discountInfo = getProductDiscountInfo(
+                product.price,
+                product.discount_percentage,
+              );
+              return (
               <Link
                 key={product.id}
                 href={`/products/${product.id}`}
-                className="group block overflow-hidden rounded-xl border border-gray-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:rounded-2xl hover:border-brand-teal/40 hover:shadow-lg"
+                className="group relative block rounded-xl border border-gray-100 bg-white transition-all duration-300 hover:-translate-y-1 hover:rounded-2xl hover:border-brand-teal/40 hover:shadow-lg"
               >
-                <div className="relative aspect-square overflow-hidden bg-gray-50">
+                <CircularDiscountBadge
+                  discountPercentage={discountInfo.discountPercentage}
+                  size="md"
+                />
+                <div className="relative aspect-square overflow-hidden rounded-t-xl bg-gray-50 group-hover:rounded-t-2xl">
                   <ImageReveal
                     src={product.image_url}
                     alt={product.name}
@@ -131,9 +143,23 @@ export default async function CategoryProductsPage({
                   <p className="mt-1 text-sm text-gray-500">{product.unit}</p>
 
                   <div className="mt-4 flex items-center justify-between gap-2">
-                    <span className="font-bold text-text-heading">
-                      ৳ {Number(product.price).toLocaleString('en-BD')}
-                    </span>
+                    <div className="flex flex-col">
+                      <div className="flex flex-wrap items-baseline gap-1.5">
+                        <span className="font-bold text-text-heading">
+                          ৳ {formatBDT(discountInfo.discountedPrice)}
+                        </span>
+                        {discountInfo.hasDiscount && (
+                          <span className="text-xs text-gray-400 line-through">
+                            ৳ {formatBDT(discountInfo.originalPrice)}
+                          </span>
+                        )}
+                      </div>
+                      {discountInfo.hasDiscount && (
+                        <span className="mt-0.5 text-[11px] font-bold text-[#e11d48]">
+                          Save ৳{formatBDT(discountInfo.discountAmount)}
+                        </span>
+                      )}
+                    </div>
 
                     <span
                       className={`text-xs ${
@@ -145,7 +171,8 @@ export default async function CategoryProductsPage({
                   </div>
                 </div>
               </Link>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

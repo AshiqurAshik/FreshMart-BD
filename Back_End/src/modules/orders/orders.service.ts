@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectDataSource, InjectRepository } from "@nestjs/typeorm";
-import { DataSource, EntityManager, Repository } from "typeorm";
+import { DataSource, EntityManager, In, Repository } from "typeorm";
 import { Order, OrderItem } from "./entities/orders.entity";
 import { OrderCancellationRequest } from "./entities/order-cancellation-request.entity";
 import { Cart } from "../carts/entities/carts.entity";
@@ -18,7 +18,15 @@ import {
   CreateOrderDto,
   RejectCancellationRequestDto,
   UpdateStatusDto,
+  ValidatePromoCodeDto,
 } from "./dto/orders.dto";
+import {
+  calculateLinePricing,
+  calculateOrderTotals,
+  normalizePromoCode,
+  roundMoney,
+  validatePromoCode,
+} from "./discount.util";
 
 const DELIVERY_CHARGE: Record<string, number> = {
   inside_dhaka: 60,
@@ -75,7 +83,11 @@ export class OrdersService {
         throw new BadRequestException("Your cart is empty");
       }
 
-      let subtotal = 0;
+      const pricingLines: Array<{
+        originalPrice: number;
+        discountPercentage: number;
+        quantity: number;
+      }> = [];
       const orderItems: OrderItem[] = [];
       for (const item of cartItems) {
         const product = item.product;
@@ -90,15 +102,29 @@ export class OrdersService {
           );
         }
 
-        const price = Number(product.price);
-        subtotal += price * item.quantity;
+        const originalPrice = Number(product.price);
+        const discountPercentage = Number(product.discount_percentage ?? 0);
+        const linePricing = calculateLinePricing(
+          originalPrice,
+          discountPercentage,
+          item.quantity,
+        );
+
+        pricingLines.push({
+          originalPrice,
+          discountPercentage,
+          quantity: item.quantity,
+        });
 
         orderItems.push({
           product_id: product.id,
           name: product.name,
           brand: product.brand,
           image_url: product.image_url ?? undefined,
-          price,
+          price: linePricing.discounted_price,
+          original_price: linePricing.original_price,
+          discount_percentage: linePricing.discount_percentage,
+          discount_amount: linePricing.line_discount_amount,
           quantity: item.quantity,
           unit: product.unit,
         });
@@ -111,12 +137,17 @@ export class OrdersService {
       }
 
       const deliveryCharge = DELIVERY_CHARGE[address.delivery_zone];
-      const discount = dto.discount_amount ?? 0;
-      const totalAmount = subtotal + deliveryCharge - discount;
-      if (totalAmount < 0) {
-        throw new BadRequestException(
-          "Discount cannot be greater than order total",
-        );
+      const requestedPromoCode = normalizePromoCode(dto.promo_code);
+
+      // Never trust client-submitted prices or discount_amount; compute everything from DB.
+      const totals = calculateOrderTotals(
+        pricingLines,
+        deliveryCharge,
+        requestedPromoCode || null,
+      );
+
+      if (requestedPromoCode && totals.promo_result && !totals.promo_result.valid) {
+        throw new BadRequestException(totals.promo_result.message);
       }
 
       const order = manager.create(Order, {
@@ -131,10 +162,13 @@ export class OrdersService {
         area: address.area,
         city: address.city,
         delivery_zone: address.delivery_zone,
-        subtotal,
-        delivery_charge: deliveryCharge,
-        discount_amount: discount,
-        total_amount: totalAmount,
+        subtotal: totals.original_subtotal,
+        delivery_charge: totals.delivery_charge,
+        product_discount_amount: totals.product_discount_amount,
+        promo_code: totals.promo_code,
+        promo_discount_amount: totals.promo_discount_amount,
+        discount_amount: totals.total_discount_amount,
+        total_amount: totals.total_amount,
         payment_method: dto.payment_method,
         payment_status: "pending",
         order_status: "pending",
@@ -147,6 +181,79 @@ export class OrdersService {
 
       return savedOrder;
     });
+  }
+
+  // VALIDATE PROMO CODE USING LIVE DATABASE PRICES & DISCOUNTS
+  async validatePromo(dto: ValidatePromoCodeDto, userId?: string | null) {
+    const normalizedCode = normalizePromoCode(dto.code);
+    if (!normalizedCode) {
+      throw new BadRequestException("Please enter a promo code.");
+    }
+
+    let originalSubtotal = 0;
+    let productDiscountAmount = 0;
+
+    if (userId) {
+      const cartItems = await this.cartRepository.find({
+        where: { user: { id: userId } },
+        relations: ["product"],
+      });
+
+      for (const item of cartItems) {
+        if (!item.product) continue;
+        const pricing = calculateLinePricing(
+          Number(item.product.price),
+          Number(item.product.discount_percentage ?? 0),
+          item.quantity,
+        );
+        originalSubtotal = roundMoney(
+          originalSubtotal + pricing.original_line_total,
+        );
+        productDiscountAmount = roundMoney(
+          productDiscountAmount + pricing.line_discount_amount,
+        );
+      }
+    } else if (Array.isArray(dto.items) && dto.items.length > 0) {
+      const uniqueIds = Array.from(
+        new Set(dto.items.map((item) => item.product_id)),
+      );
+      const products = await this.productRepository.find({
+        where: { id: In(uniqueIds) },
+      });
+      const productMap = new Map(products.map((p) => [p.id, p]));
+
+      for (const item of dto.items) {
+        const product = productMap.get(item.product_id);
+        if (!product) continue;
+        const pricing = calculateLinePricing(
+          Number(product.price),
+          Number(product.discount_percentage ?? 0),
+          item.quantity,
+        );
+        originalSubtotal = roundMoney(
+          originalSubtotal + pricing.original_line_total,
+        );
+        productDiscountAmount = roundMoney(
+          productDiscountAmount + pricing.line_discount_amount,
+        );
+      }
+    }
+
+    const discountedSubtotal = roundMoney(
+      Math.max(0, originalSubtotal - productDiscountAmount),
+    );
+    const result = validatePromoCode(normalizedCode, discountedSubtotal);
+
+    if (!result.valid) {
+      throw new BadRequestException(result.message);
+    }
+
+    return {
+      ...result,
+      original_subtotal: originalSubtotal,
+      product_discount_amount: productDiscountAmount,
+      discounted_subtotal: discountedSubtotal,
+    };
   }
 
   // GET ORDERS FOR A SPECIFIC USER
@@ -651,6 +758,9 @@ export class OrdersService {
           total_amount: req.order.total_amount,
           subtotal: req.order.subtotal,
           delivery_charge: req.order.delivery_charge,
+          product_discount_amount: req.order.product_discount_amount,
+          promo_code: req.order.promo_code,
+          promo_discount_amount: req.order.promo_discount_amount,
           discount_amount: req.order.discount_amount,
           recipient_name: req.order.recipient_name,
           user_email: req.order.user_email,

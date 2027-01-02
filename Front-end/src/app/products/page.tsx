@@ -16,8 +16,10 @@ import {
 } from 'lucide-react';
 
 import { addToCart } from '@/lib/cart';
+import { formatBDT, getProductDiscountInfo } from '@/lib/discount';
 import { useWishlist } from '@/lib/wishlist';
 import { notify } from '@/components/ui/ToastProvider';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
 import {
   FloatingBreadcrumb,
@@ -38,6 +40,7 @@ type Product = {
   image_url?: string | null;
   secondary_img_url?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   stock: number;
   unit: string;
   category?: {
@@ -157,11 +160,17 @@ function ProductsContent() {
           typeof message === 'string' &&
           message.toLowerCase().includes('please log in to add products')
         ) {
+          const discountInfo = getProductDiscountInfo(
+            product.price,
+            product.discount_percentage,
+          );
           addToCart({
             id: product.id,
             name: product.name,
             category: product.category?.name || 'General',
-            price: Number(product.price),
+            price: discountInfo.discountedPrice,
+            originalPrice: discountInfo.originalPrice,
+            discountPercentage: discountInfo.discountPercentage,
             image: product.image_url || '',
           });
         } else {
@@ -227,11 +236,19 @@ function ProductsContent() {
 
     switch (sortBy) {
       case 'price-low':
-        result.sort((a, b) => Number(a.price) - Number(b.price));
+        result.sort(
+          (a, b) =>
+            getProductDiscountInfo(a.price, a.discount_percentage).discountedPrice -
+            getProductDiscountInfo(b.price, b.discount_percentage).discountedPrice,
+        );
         break;
 
       case 'price-high':
-        result.sort((a, b) => Number(b.price) - Number(a.price));
+        result.sort(
+          (a, b) =>
+            getProductDiscountInfo(b.price, b.discount_percentage).discountedPrice -
+            getProductDiscountInfo(a.price, a.discount_percentage).discountedPrice,
+        );
         break;
 
       case 'name':
@@ -455,11 +472,21 @@ function ProductsContent() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
               {filteredProducts.map((product) => {
                 const wished = wishlist.has(product.id);
+                const discountInfo = getProductDiscountInfo(
+                  product.price,
+                  product.discount_percentage,
+                );
                 return (
                   <TiltCard key={product.id} maxTilt={5} className="rounded-2xl">
-                    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e8eee3] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#cbdcbd] hover:shadow-[0_15px_35px_rgba(24,59,42,0.09)]">
+                    <article className="group relative flex h-full min-w-0 flex-col rounded-2xl border border-[#e8eee3] bg-white transition-all duration-300 hover:-translate-y-1 hover:border-[#cbdcbd] hover:shadow-[0_15px_35px_rgba(24,59,42,0.09)]">
+                      {/* Circular Discount Sticker */}
+                      <CircularDiscountBadge
+                        discountPercentage={discountInfo.discountPercentage}
+                        size="md"
+                      />
+
                       {/* Product Image */}
-                      <div className="relative aspect-square overflow-hidden bg-[#edf1e9]">
+                      <div className="relative aspect-square overflow-hidden rounded-t-2xl bg-[#edf1e9]">
                         <Link
                           href={`/products/${product.id}`}
                           className="group/image relative block h-full w-full"
@@ -487,7 +514,11 @@ function ProductsContent() {
 
                         {/* Stock Badge */}
                         <div
-                          className={`pointer-events-none absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide backdrop-blur-md sm:left-3 sm:top-3 sm:text-[10px] ${
+                          className={`pointer-events-none absolute ${
+                            discountInfo.hasDiscount
+                              ? 'bottom-3 left-2.5 sm:bottom-3.5 sm:left-3'
+                              : 'left-2.5 top-2.5 sm:left-3 sm:top-3'
+                          } rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-wide backdrop-blur-md sm:text-[10px] ${
                             product.stock > 0
                               ? 'bg-white/85 text-[#477b3d]'
                               : 'bg-red-50/90 text-red-600'
@@ -510,7 +541,7 @@ function ProductsContent() {
                               const res = wishlist.toggle({
                                 id: product.id,
                                 name: product.name,
-                                price: Number(product.price),
+                                price: discountInfo.discountedPrice,
                                 unit: product.unit,
                                 brand: product.brand,
                                 image_url: product.image_url,
@@ -536,7 +567,7 @@ function ProductsContent() {
                       </div>
 
                       {/* Product Information */}
-                      <div className="relative z-10 -mt-2 flex flex-1 flex-col gap-2.5 rounded-t-[16px] border-t border-white/60 bg-white/90 px-3 pb-3 pt-2.5 backdrop-blur-xl sm:px-4 sm:pb-3.5 sm:pt-3">
+                      <div className="relative z-10 -mt-2 flex flex-1 flex-col gap-2.5 rounded-b-2xl rounded-t-[16px] border-t border-white/60 bg-white/90 px-3 pb-3 pt-2.5 backdrop-blur-xl sm:px-4 sm:pb-3.5 sm:pt-3">
                         <div>
                           <p className="mb-1 truncate text-[9px] font-semibold uppercase tracking-[0.12em] text-[#819276]">
                             {product.brand || 'FreshMart Selection'}
@@ -560,10 +591,22 @@ function ProductsContent() {
 
                         {/* Price and Add to Cart */}
                         <div className="mt-auto flex flex-col items-stretch gap-2 border-t border-[#e8eee3] pt-2.5 md:flex-row md:items-center md:justify-between md:gap-2">
-                          <PriceFlip
-                            value={Number(product.price)}
-                            className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-[#183b2a] sm:text-lg xl:text-xl"
-                          />
+                          <div className="flex flex-wrap items-baseline gap-1.5 md:flex-col md:gap-0.5">
+                            <PriceFlip
+                              value={discountInfo.discountedPrice}
+                              className="shrink-0 whitespace-nowrap text-base font-bold tracking-tight text-[#183b2a] sm:text-lg xl:text-xl"
+                            />
+                            {discountInfo.hasDiscount && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[11px] font-medium text-[#8a9683] line-through">
+                                  ৳{formatBDT(discountInfo.originalPrice)}
+                                </span>
+                                <span className="text-[10px] font-bold text-[#e11d48]">
+                                  Save ৳{formatBDT(discountInfo.discountAmount)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
 
                           <button
                             type="button"

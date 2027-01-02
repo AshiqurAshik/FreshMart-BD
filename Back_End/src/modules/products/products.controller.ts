@@ -166,6 +166,12 @@ export class ProductController {
 
     if (cleaned.brand === "") cleaned.brand = undefined;
     if (cleaned.description === "") cleaned.description = undefined;
+    if (
+      cleaned.discount_percentage === "" ||
+      cleaned.discount_percentage === null
+    ) {
+      delete cleaned.discount_percentage;
+    }
 
     return cleaned;
   }

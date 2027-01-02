@@ -4,6 +4,8 @@ export type CartItem = {
   name: string;
   category: string;
   price: number;
+  originalPrice?: number;
+  discountPercentage?: number;
   quantity: number;
   image: string;
 };

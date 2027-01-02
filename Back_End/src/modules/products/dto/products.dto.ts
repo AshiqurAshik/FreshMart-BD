@@ -7,6 +7,7 @@ import {
   IsInt,
   IsUUID,
   Min,
+  Max,
   MaxLength,
 } from "class-validator";
 import { IsValidProductImageUrl } from "../../../common/validators/image-url.validator";
@@ -49,6 +50,13 @@ export class CreateProductDto {
   @IsNumber()
   @Min(0)
   price!: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  discount_percentage?: number;
 
   @Type(() => Number)
   @IsInt()
@@ -101,6 +109,13 @@ export class UpdateProductDto {
   @IsNumber()
   @Min(0)
   price?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  discount_percentage?: number;
 
   @IsOptional()
   @Type(() => Number)

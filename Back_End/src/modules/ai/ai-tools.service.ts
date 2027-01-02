@@ -5,6 +5,11 @@ import { Product } from "../products/entities/products.entity";
 import { Category } from "../category/entities/category.entity";
 import { FoodPairingsService } from "../food-pairings/food-pairings.service";
 import { AiPreferencesService } from "./ai-preferences.service";
+import {
+  calculateDiscountedUnitPrice,
+  clampDiscountPercentage,
+  roundMoney,
+} from "../orders/discount.util";
 
 export interface VerifiedProduct {
   id: string;
@@ -13,6 +18,10 @@ export interface VerifiedProduct {
   description: string | null;
   image_url: string | null;
   price: number;
+  original_price: number;
+  discount_percentage: number;
+  discounted_price: number;
+  savings_amount: number;
   stock: number;
   unit: string;
   in_stock: boolean;
@@ -103,6 +112,8 @@ export class AiToolsService {
     switch (name) {
       case "search_products":
         return await this.searchProducts(args, ctx);
+      case "get_discounted_products":
+        return await this.getDiscountedProducts(args, ctx);
       case "list_categories":
         return await this.listCategories();
       case "get_product_details":
@@ -142,8 +153,19 @@ export class AiToolsService {
       typeof args.max_price === "number" && Number.isFinite(args.max_price)
         ? Math.max(0, args.max_price)
         : undefined;
+    const minDiscount =
+      typeof args.min_discount === "number" &&
+      Number.isFinite(args.min_discount)
+        ? Math.min(100, Math.max(0, args.min_discount))
+        : undefined;
+    const discountedOnly = args.discounted_only === true;
+    const sortBy =
+      typeof args.sort_by === "string" ? args.sort_by.trim() : "";
     const inStockOnly = args.in_stock_only !== false;
     const limit = Math.min(Math.max(1, Number(args.limit) || 10), 20);
+
+    const discountedExpr =
+      "ROUND((p.price * (1 - COALESCE(p.discount_percentage, 0) / 100.0))::numeric, 2)";
 
     const qb = this.productRepository
       .createQueryBuilder("p")
@@ -176,21 +198,81 @@ export class AiToolsService {
       });
     }
 
+    if (discountedOnly) {
+      qb.andWhere("COALESCE(p.discount_percentage, 0) > 0");
+    }
+
+    if (minDiscount !== undefined && minDiscount > 0) {
+      qb.andWhere("COALESCE(p.discount_percentage, 0) >= :minDiscount", {
+        minDiscount,
+      });
+    }
+
     if (maxPrice !== undefined) {
-      qb.andWhere("p.price <= :maxPrice", { maxPrice });
+      qb.andWhere(`${discountedExpr} <= :maxPrice`, { maxPrice });
     }
 
     if (inStockOnly) {
       qb.andWhere("p.stock > 0");
     }
 
-    qb.orderBy("p.stock", "DESC").addOrderBy("p.price", "ASC").take(limit);
+    if (sortBy === "highest_discount") {
+      qb.orderBy("p.discount_percentage", "DESC")
+        .addOrderBy("p.stock", "DESC")
+        .addOrderBy("p.price", "ASC");
+    } else if (sortBy === "price_asc") {
+      qb.addSelect(discountedExpr, "effective_price")
+        .orderBy("effective_price", "ASC")
+        .addOrderBy("p.stock", "DESC");
+    } else {
+      qb.addSelect(discountedExpr, "effective_price")
+        .orderBy("p.stock", "DESC")
+        .addOrderBy("effective_price", "ASC");
+    }
+
+    qb.take(limit);
 
     const rows = await qb.getMany();
     const products = rows.map((p) => this.serializeProduct(p));
     products.forEach((p) => ctx.collectedProducts.set(p.id, p));
 
-    return { count: products.length, products };
+    return {
+      count: products.length,
+      products,
+      ...(products.length === 0 && (discountedOnly || (minDiscount ?? 0) > 0)
+        ? {
+            note: "No matching discounted products are currently available in FreshMart BD.",
+          }
+        : {}),
+    };
+  }
+
+  async getDiscountedProducts(
+    args: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ) {
+    const sortBy =
+      args.sort_by === "price_asc" ? "price_asc" : "highest_discount";
+    const result = await this.searchProducts(
+      {
+        ...args,
+        discounted_only: true,
+        sort_by: sortBy,
+        in_stock_only: args.in_stock_only !== false,
+        limit: Math.min(Math.max(1, Number(args.limit) || 12), 20),
+      },
+      ctx,
+    );
+
+    if (result.count === 0) {
+      return {
+        ...result,
+        message:
+          "No matching discounted products are currently available in the FreshMart BD catalog.",
+      };
+    }
+
+    return result;
   }
 
   async listCategories() {
@@ -254,6 +336,10 @@ export class AiToolsService {
       product_id: res.product.id,
       name: res.product.name,
       price: res.product.price,
+      original_price: res.product.original_price,
+      discount_percentage: res.product.discount_percentage,
+      discounted_price: res.product.discounted_price,
+      savings_amount: res.product.savings_amount,
       currency: "BDT",
       unit: res.product.unit,
     };
@@ -453,13 +539,18 @@ export class AiToolsService {
       const lineTotal = this.roundMoney(verified.price * clampedQty);
       totalSpent = this.roundMoney(totalSpent + lineTotal);
 
-      const cheaperRow = categoryPeers.find(
-        (peer) =>
+      const cheaperRow = categoryPeers.find((peer) => {
+        const peerPrice = calculateDiscountedUnitPrice(
+          Number(peer.price),
+          Number(peer.discount_percentage ?? 0),
+        );
+        return (
           peer.category_id === productRow.category_id &&
           peer.id !== productRow.id &&
           Number(peer.stock) > 0 &&
-          Number(peer.price) < verified.price,
-      );
+          peerPrice < verified.price
+        );
+      });
 
       items.push({
         product: verified,
@@ -628,13 +719,28 @@ export class AiToolsService {
 
   serializeProduct(product: Product): VerifiedProduct {
     const stock = Number(product.stock ?? 0);
+    const originalPrice = roundMoney(Math.max(0, Number(product.price) || 0));
+    const discountPercentage = clampDiscountPercentage(
+      product.discount_percentage,
+    );
+    const discountedPrice = calculateDiscountedUnitPrice(
+      originalPrice,
+      discountPercentage,
+    );
+    const savingsAmount = roundMoney(
+      Math.max(0, originalPrice - discountedPrice),
+    );
     return {
       id: product.id,
       name: product.name,
       brand: product.brand ?? null,
       description: product.description ?? null,
       image_url: product.image_url ?? null,
-      price: this.roundMoney(Number(product.price)),
+      price: discountedPrice,
+      original_price: originalPrice,
+      discount_percentage: discountPercentage,
+      discounted_price: discountedPrice,
+      savings_amount: savingsAmount,
       stock,
       unit: product.unit,
       in_stock: stock > 0,
@@ -645,6 +751,6 @@ export class AiToolsService {
   }
 
   private roundMoney(value: number): number {
-    return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+    return roundMoney(Number(value));
   }
 }

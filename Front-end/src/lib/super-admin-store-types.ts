@@ -15,6 +15,7 @@ export type StoreProduct = {
   description?: string | null;
   image_url?: string | null;
   price: number;
+  discount_percentage?: number;
   stock: number;
   unit: string;
   created_at?: string;
@@ -27,6 +28,9 @@ export type StoreOrderItem = {
   brand?: string;
   image_url?: string;
   price: number;
+  original_price?: number;
+  discount_percentage?: number;
+  discount_amount?: number;
   quantity: number;
   unit: string;
 };
@@ -54,6 +58,9 @@ export type StoreOrder = {
   delivery_zone: string;
   subtotal: number;
   delivery_charge: number;
+  product_discount_amount?: number;
+  promo_code?: string | null;
+  promo_discount_amount?: number;
   discount_amount: number;
   total_amount: number;
   payment_method: string;

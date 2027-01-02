@@ -14,6 +14,8 @@ import {
 } from '@/components/motion/MotionPrimitives';
 import { useWishlist } from '@/lib/wishlist';
 import { getCartItems, replaceCartItems } from '@/lib/cart';
+import { formatBDT, getProductDiscountInfo } from '@/lib/discount';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
 import { notify } from '@/components/ui/ToastProvider';
 
@@ -33,6 +35,7 @@ export type QuickViewProduct = {
   image_url?: string | null;
   secondary_img_url?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   stock: number;
   unit: string;
   category?: {
@@ -134,7 +137,18 @@ export default function QuickViewModal({
                   id: product.id,
                   name: product.name,
                   category: product.category?.name || product.brand || 'General',
-                  price: Number(product.price),
+                  price: getProductDiscountInfo(
+                    product.price,
+                    product.discount_percentage,
+                  ).discountedPrice,
+                  originalPrice: getProductDiscountInfo(
+                    product.price,
+                    product.discount_percentage,
+                  ).originalPrice,
+                  discountPercentage: getProductDiscountInfo(
+                    product.price,
+                    product.discount_percentage,
+                  ).discountPercentage,
                   quantity,
                   image: product.image_url || '',
                 },
@@ -176,6 +190,10 @@ export default function QuickViewModal({
         (img): img is string => Boolean(img),
       )
     : [];
+  const discountInfo = getProductDiscountInfo(
+    product?.price,
+    product?.discount_percentage,
+  );
 
   return createPortal(
     <AnimatePresence>
@@ -215,7 +233,12 @@ export default function QuickViewModal({
 
             {/* Image Side */}
             <div className="relative flex flex-col bg-page-bg p-5">
-              <div className="relative aspect-square overflow-hidden rounded-2xl bg-card-surface ring-1 ring-border-subtle">
+              <div className="relative">
+                <CircularDiscountBadge
+                  discountPercentage={discountInfo.discountPercentage}
+                  size="md"
+                />
+                <div className="relative aspect-square overflow-hidden rounded-2xl bg-card-surface ring-1 ring-border-subtle">
                 {activeImage ? (
                   <img
                     src={activeImage}
@@ -229,7 +252,9 @@ export default function QuickViewModal({
                 )}
 
                 <span
-                  className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md ${
+                  className={`absolute ${
+                    discountInfo.hasDiscount ? 'bottom-3 left-3' : 'left-3 top-3'
+                  } rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md ${
                     product.stock > 0
                       ? 'bg-white/90 text-brand-teal'
                       : 'bg-red-500 text-white'
@@ -252,7 +277,7 @@ export default function QuickViewModal({
                       const res = wishlist.toggle({
                         id: product.id,
                         name: product.name,
-                        price: Number(product.price),
+                        price: discountInfo.discountedPrice,
                         unit: product.unit,
                         brand: product.brand,
                         image_url: product.image_url,
@@ -266,6 +291,7 @@ export default function QuickViewModal({
                       );
                     }}
                   />
+                </div>
                 </div>
               </div>
 
@@ -307,13 +333,25 @@ export default function QuickViewModal({
                 </p>
               )}
 
-              <div className="mt-4 flex items-baseline gap-2 border-b border-border-subtle pb-4">
-                <PriceFlip
-                  value={Number(product.price)}
-                  prefix="৳ "
-                  className="text-3xl font-black text-brand-teal"
-                />
-                <span className="text-sm text-text-secondary">/ {product.unit}</span>
+              <div className="mt-4 border-b border-border-subtle pb-4">
+                <div className="flex flex-wrap items-baseline gap-2">
+                  <PriceFlip
+                    value={discountInfo.discountedPrice}
+                    prefix="৳ "
+                    className="text-3xl font-black text-brand-teal"
+                  />
+                  {discountInfo.hasDiscount && (
+                    <span className="text-base font-medium text-text-secondary line-through">
+                      ৳ {formatBDT(discountInfo.originalPrice)}
+                    </span>
+                  )}
+                  <span className="text-sm text-text-secondary">/ {product.unit}</span>
+                </div>
+                {discountInfo.hasDiscount && (
+                  <p className="mt-1 text-xs font-bold text-[#e11d48]">
+                    Save ৳{formatBDT(discountInfo.discountAmount)}
+                  </p>
+                )}
               </div>
 
               {product.description && (
@@ -339,7 +377,7 @@ export default function QuickViewModal({
                       Subtotal
                     </p>
                     <PriceFlip
-                      value={Number(product.price) * quantity}
+                      value={discountInfo.discountedPrice * quantity}
                       prefix="৳ "
                       className="text-lg font-black text-text-heading"
                     />

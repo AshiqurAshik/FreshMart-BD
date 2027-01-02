@@ -15,6 +15,9 @@ export interface OrderItem {
   brand?: string;
   image_url?: string;
   price: number;
+  original_price?: number;
+  discount_percentage?: number;
+  discount_amount?: number;
   quantity: number;
   unit: string;
 }
@@ -64,6 +67,15 @@ export class Order {
 
   @Column({ type: "numeric", precision: 10, scale: 2 })
   delivery_charge!: number;
+
+  @Column({ type: "numeric", precision: 12, scale: 2, default: 0 })
+  product_discount_amount!: number;
+
+  @Column({ type: "varchar", length: 50, nullable: true })
+  promo_code?: string | null;
+
+  @Column({ type: "numeric", precision: 12, scale: 2, default: 0 })
+  promo_discount_amount!: number;
 
   @Column({ type: "numeric", precision: 12, scale: 2, default: 0 })
   discount_amount!: number;

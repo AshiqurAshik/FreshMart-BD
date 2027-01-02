@@ -12,8 +12,10 @@ import {
 } from 'lucide-react';
 
 import { getCartItems, replaceCartItems, type CartItem } from '@/lib/cart';
+import { formatBDT, getProductDiscountInfo } from '@/lib/discount';
 import { useWishlist } from '@/lib/wishlist';
 import { notify } from '@/components/ui/ToastProvider';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 import { triggerCartFlight } from '@/components/motion/CartFlightProvider';
 import {
   FloatingBreadcrumb,
@@ -35,6 +37,7 @@ type Product = {
   image_url?: string | null;
   secondary_img_url?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   stock: number;
   unit: string;
   category?: {
@@ -101,7 +104,11 @@ export default function ProductDetailsPage({
     fetchProduct();
   }, [slug]);
 
-  const price = Number(product?.price ?? 0);
+  const discountInfo = getProductDiscountInfo(
+    product?.price,
+    product?.discount_percentage,
+  );
+  const price = discountInfo.discountedPrice;
   const isOutOfStock = !product || product.stock <= 0;
 
   const decreaseQuantity = () => {
@@ -166,6 +173,8 @@ export default function ProductDetailsPage({
               name: product.name,
               category: product.category?.name || 'General',
               price,
+              originalPrice: discountInfo.originalPrice,
+              discountPercentage: discountInfo.discountPercentage,
               quantity,
               image: product.image_url || '',
             },
@@ -271,7 +280,12 @@ export default function ProductDetailsPage({
           {/* Product Images */}
           <div className="flex min-w-0 flex-col">
             <TiltCard maxTilt={4} glare={false} className="rounded-3xl">
-              <div className="relative h-[420px] overflow-hidden rounded-3xl border border-border-subtle bg-card-surface sm:h-[500px] lg:h-[620px]">
+              <div className="relative">
+                <CircularDiscountBadge
+                  discountPercentage={discountInfo.discountPercentage}
+                  size="lg"
+                />
+                <div className="relative h-[420px] overflow-hidden rounded-3xl border border-border-subtle bg-card-surface sm:h-[500px] lg:h-[620px]">
                 <ImageReveal
                   src={selectedImage}
                   alt={product.name}
@@ -281,13 +295,21 @@ export default function ProductDetailsPage({
                 />
 
                 {product.stock > 0 && (
-                  <div className="absolute left-5 top-5 rounded-full border border-white/50 bg-white/90 px-4 py-2 text-xs font-bold text-brand-teal shadow-sm backdrop-blur-md">
+                  <div
+                    className={`absolute ${
+                      discountInfo.hasDiscount ? 'bottom-5 left-5' : 'left-5 top-5'
+                    } rounded-full border border-white/50 bg-white/90 px-4 py-2 text-xs font-bold text-brand-teal shadow-sm backdrop-blur-md`}
+                  >
                     Available
                   </div>
                 )}
 
                 {product.stock <= 0 && (
-                  <div className="absolute left-5 top-5 rounded-full bg-red-500 px-4 py-2 text-xs font-bold text-white shadow-sm">
+                  <div
+                    className={`absolute ${
+                      discountInfo.hasDiscount ? 'bottom-5 left-5' : 'left-5 top-5'
+                    } rounded-full bg-red-500 px-4 py-2 text-xs font-bold text-white shadow-sm`}
+                  >
                     Out of Stock
                   </div>
                 )}
@@ -318,6 +340,7 @@ export default function ProductDetailsPage({
                       );
                     }}
                   />
+                </div>
                 </div>
               </div>
             </TiltCard>
@@ -379,10 +402,22 @@ export default function ProductDetailsPage({
                   className="text-4xl font-bold tracking-tight text-brand-teal"
                 />
 
+                {discountInfo.hasDiscount && (
+                  <span className="pb-1 text-xl font-medium text-text-secondary line-through">
+                    ৳{formatBDT(discountInfo.originalPrice)}
+                  </span>
+                )}
+
                 <span className="pb-1 text-base text-text-secondary">
                   / {product.unit}
                 </span>
               </div>
+
+              {discountInfo.hasDiscount && (
+                <p className="mt-2 text-sm font-bold text-[#e11d48]">
+                  Save ৳{formatBDT(discountInfo.discountAmount)}
+                </p>
+              )}
 
               <div className="mt-3">
                 {product.stock > 0 ? (

@@ -24,6 +24,8 @@ import {
 } from 'lucide-react';
 import { useFreshMartAi } from '@/components/ai/FreshMartAiProvider';
 import AiMessageMarkdown from '@/components/ai/AiMessageMarkdown';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
+import { formatBDT } from '@/lib/discount';
 import {
   AI_SUGGESTED_PROMPTS,
   formatBdt,
@@ -822,27 +824,48 @@ export default function AiChatView({ compact = false }: { compact?: boolean }) {
                         : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
                     }`}
                   >
-                    {msg.products.slice(0, compact ? 4 : 6).map((product) => (
+                    {msg.products.slice(0, compact ? 4 : 6).map((product) => {
+                      const discountPct = Number(product.discount_percentage ?? 0);
+                      const originalPrice = Number(
+                        product.original_price ?? product.price,
+                      );
+                      const discountedPrice = Number(
+                        product.discounted_price ?? product.price,
+                      );
+                      const savingsAmount = Number(
+                        product.savings_amount ??
+                          Math.max(0, originalPrice - discountedPrice),
+                      );
+                      const hasDiscount =
+                        discountPct > 0 && originalPrice > discountedPrice;
+
+                      return (
                       <div
                         key={product.id}
-                        className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-card-surface p-2.5 shadow-[0_4px_14px_var(--shadow-brand)]"
+                        className="flex items-center gap-3 rounded-2xl border border-border-subtle bg-card-surface p-2.5 pt-3 shadow-[0_4px_14px_var(--shadow-brand)]"
                       >
-                        <Link
-                          href={`/products/${product.id}`}
-                          className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle"
-                        >
-                          {product.image_url ? (
-                            <img
-                              src={product.image_url}
-                              alt={product.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-text-secondary">
-                              <Package size={18} />
-                            </div>
-                          )}
-                        </Link>
+                        <div className="relative shrink-0">
+                          <CircularDiscountBadge
+                            discountPercentage={discountPct}
+                            size="sm"
+                          />
+                          <Link
+                            href={`/products/${product.id}`}
+                            className="block h-14 w-14 overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle"
+                          >
+                            {product.image_url ? (
+                              <img
+                                src={product.image_url}
+                                alt={product.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full items-center justify-center text-text-secondary">
+                                <Package size={18} />
+                              </div>
+                            )}
+                          </Link>
+                        </div>
                         <div className="min-w-0 flex-1">
                           <Link
                             href={`/products/${product.id}`}
@@ -850,12 +873,24 @@ export default function AiChatView({ compact = false }: { compact?: boolean }) {
                           >
                             {product.name}
                           </Link>
-                          <p className="mt-0.5 text-xs font-black text-brand-teal tabular-nums">
-                            {formatBdt(product.price)}{' '}
-                            <span className="font-normal text-text-secondary">
+                          <div className="mt-0.5 flex flex-wrap items-baseline gap-1.5 tabular-nums">
+                            <span className="text-xs font-black text-brand-teal">
+                              {formatBdt(discountedPrice)}
+                            </span>
+                            {hasDiscount && (
+                              <span className="text-[10px] font-medium text-text-secondary line-through">
+                                {formatBdt(originalPrice)}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-normal text-text-secondary">
                               / {product.unit}
                             </span>
-                          </p>
+                          </div>
+                          {hasDiscount && savingsAmount > 0 && (
+                            <p className="text-[10px] font-bold text-[#e11d48]">
+                              Save ৳{formatBDT(savingsAmount)}
+                            </p>
+                          )}
                           <p
                             className={`text-[10px] font-semibold ${
                               product.in_stock ? 'text-success' : 'text-error'
@@ -876,7 +911,8 @@ export default function AiChatView({ compact = false }: { compact?: boolean }) {
                           <Plus size={15} />
                         </button>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 

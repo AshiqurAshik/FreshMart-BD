@@ -1,5 +1,8 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -8,8 +11,9 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from "class-validator";
-import { Transform } from "class-transformer";
+import { Transform, Type } from "class-transformer";
 
 export class CreateOrderDto {
   @IsUUID()
@@ -55,6 +59,37 @@ export class CreateOrderDto {
   @IsNumber()
   @Min(0)
   discount_amount?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString()
+  @MaxLength(50)
+  promo_code?: string;
+}
+
+export class PromoCartItemDto {
+  @IsUUID()
+  @IsNotEmpty()
+  product_id!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  quantity!: number;
+}
+
+export class ValidatePromoCodeDto {
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
+  @IsString({ message: "Promo code must be a string" })
+  @MaxLength(50, { message: "Promo code is too long" })
+  code!: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ValidateNested({ each: true })
+  @Type(() => PromoCartItemDto)
+  items?: PromoCartItemDto[];
 }
 
 export class UpdateStatusDto {

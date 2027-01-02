@@ -9,6 +9,7 @@ import { Cart } from "./entities/carts.entity";
 import { Product } from "../products/entities/products.entity";
 import { User } from "../user/entities/user.entity";
 import { AddToCartDto, UpdateCartDto } from "./dto/carts.dto";
+import { calculateLinePricing, roundMoney } from "../orders/discount.util";
 
 @Injectable()
 export class CartsService {
@@ -125,18 +126,52 @@ export class CartsService {
   }
 
   private calculateTotals(items: Cart[]) {
+    let original_subtotal = 0;
+    let product_discount_total = 0;
+    let discounted_subtotal = 0;
+
     const cart_items = items.map((item) => {
       const { product, ...rest } = item;
+      const catalogPrice = product ? Number(product.price) : Number(item.price);
+      const discountPercentage = product
+        ? Number(product.discount_percentage ?? 0)
+        : 0;
+      const pricing = calculateLinePricing(
+        catalogPrice,
+        discountPercentage,
+        item.quantity,
+      );
+
+      original_subtotal = roundMoney(
+        original_subtotal + pricing.original_line_total,
+      );
+      product_discount_total = roundMoney(
+        product_discount_total + pricing.line_discount_amount,
+      );
+      discounted_subtotal = roundMoney(
+        discounted_subtotal + pricing.discounted_line_total,
+      );
+
       return {
         ...rest,
         product_id: product?.id ?? null,
-        line_total: Number(item.price) * item.quantity,
+        original_price: pricing.original_price,
+        discount_percentage: pricing.discount_percentage,
+        discounted_price: pricing.discounted_price,
+        discount_amount: pricing.line_discount_amount,
+        original_line_total: pricing.original_line_total,
+        price: pricing.discounted_price,
+        line_total: pricing.discounted_line_total,
       };
     });
-    const subtotal = cart_items.reduce(
-      (sum, item) => sum + item.line_total,
-      0,
-    );
-    return { cart_items, subtotal, item_count: items.length };
+
+    return {
+      cart_items,
+      subtotal: discounted_subtotal,
+      original_subtotal,
+      product_discount_total,
+      discounted_subtotal,
+      item_count: items.length,
+    };
   }
 }

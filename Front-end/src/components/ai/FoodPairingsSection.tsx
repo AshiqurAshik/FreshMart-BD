@@ -7,6 +7,8 @@ import { addToCart } from '@/lib/cart';
 import { notify } from '@/components/ui/ToastProvider';
 import { triggerCartBounce } from '@/components/motion/CartFlightProvider';
 import { formatBdt, type AiPairing } from '@/lib/ai-types';
+import { formatBDT } from '@/lib/discount';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 
 type Props = {
   productId?: string;
@@ -94,11 +96,14 @@ export default function FoodPairingsSection({
       }
 
       if (res.status === 401) {
+        const effectivePrice = Number(p.discounted_price ?? p.price);
         addToCart({
           id: p.id,
           name: p.name,
           category: p.category?.name || p.brand || 'General',
-          price: Number(p.price),
+          price: effectivePrice,
+          originalPrice: Number(p.original_price ?? effectivePrice),
+          discountPercentage: Number(p.discount_percentage ?? 0),
           image: p.image_url || '',
         });
         triggerCartBounce();
@@ -131,57 +136,86 @@ export default function FoodPairingsSection({
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {pairings.map((pairing) => (
+        {pairings.map((pairing) => {
+          const p = pairing.product;
+          const discountPct = Number(p.discount_percentage ?? 0);
+          const originalPrice = Number(p.original_price ?? p.price);
+          const discountedPrice = Number(p.discounted_price ?? p.price);
+          const savingsAmount = Number(
+            p.savings_amount ?? Math.max(0, originalPrice - discountedPrice),
+          );
+          const hasDiscount = discountPct > 0 && originalPrice > discountedPrice;
+
+          return (
           <div
-            key={pairing.pairing_id || pairing.product.id}
+            key={pairing.pairing_id || p.id}
             className="flex items-center gap-3.5 rounded-2xl border border-border-subtle bg-card-surface p-3.5 shadow-[0_6px_20px_var(--shadow-brand)] transition hover:-translate-y-0.5 hover:border-brand-teal"
           >
-            <Link
-              href={`/products/${pairing.product.id}`}
-              className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle"
-            >
-              {pairing.product.image_url ? (
-                <img
-                  src={pairing.product.image_url}
-                  alt={pairing.product.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-text-secondary">
-                  <Package size={20} />
-                </div>
-              )}
-            </Link>
+            <div className="relative shrink-0">
+              <CircularDiscountBadge
+                discountPercentage={discountPct}
+                size="sm"
+              />
+              <Link
+                href={`/products/${p.id}`}
+                className="block h-16 w-16 overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle"
+              >
+                {p.image_url ? (
+                  <img
+                    src={p.image_url}
+                    alt={p.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-text-secondary">
+                    <Package size={20} />
+                  </div>
+                )}
+              </Link>
+            </div>
 
             <div className="min-w-0 flex-1">
               <span className="inline-block rounded-full bg-soft-aqua/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-teal">
                 {pairing.pairing_category}
               </span>
               <Link
-                href={`/products/${pairing.product.id}`}
+                href={`/products/${p.id}`}
                 className="mt-1 block truncate text-sm font-bold text-text-heading hover:text-brand-teal"
               >
-                {pairing.product.name}
+                {p.name}
               </Link>
               <p className="truncate text-[11px] text-text-secondary">
                 {pairing.reason}
               </p>
-              <p className="mt-1 text-xs font-black text-brand-teal">
-                {formatBdt(pairing.product.price)} / {pairing.product.unit}
-              </p>
+              <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
+                <span className="text-xs font-black text-brand-teal">
+                  {formatBdt(discountedPrice)} / {p.unit}
+                </span>
+                {hasDiscount && (
+                  <span className="text-[10px] text-text-secondary line-through">
+                    {formatBdt(originalPrice)}
+                  </span>
+                )}
+              </div>
+              {hasDiscount && savingsAmount > 0 && (
+                <p className="text-[10px] font-bold text-[#e11d48]">
+                  Save ৳{formatBDT(savingsAmount)}
+                </p>
+              )}
             </div>
 
             <button
               type="button"
-              disabled={!pairing.product.in_stock || addingId === pairing.product.id}
+              disabled={!p.in_stock || addingId === p.id}
               onClick={() => void handleAdd(pairing)}
-              aria-label={`Add ${pairing.product.name} to cart`}
+              aria-label={`Add ${p.name} to cart`}
               className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-brand-teal text-white shadow-sm transition hover:bg-brand-teal-hover disabled:opacity-45"
             >
               <Plus size={16} />
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );

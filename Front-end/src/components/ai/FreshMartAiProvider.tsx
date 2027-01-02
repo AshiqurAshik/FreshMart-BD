@@ -80,12 +80,15 @@ export function FreshMartAiProvider({ children }: { children: ReactNode }) {
 
       const data = await response.json().catch(() => null);
       if (response.status === 401) {
+        const effectivePrice = Number(product.discounted_price ?? product.price);
         for (let i = 0; i < safeQty; i += 1) {
           addToCart({
             id: product.id,
             name: product.name,
             category: product.category?.name || product.brand || 'General',
-            price: Number(product.price),
+            price: effectivePrice,
+            originalPrice: Number(product.original_price ?? effectivePrice),
+            discountPercentage: Number(product.discount_percentage ?? 0),
             image: product.image_url || '',
           });
         }
@@ -213,6 +216,9 @@ export function FreshMartAiProvider({ children }: { children: ReactNode }) {
         if (response.status === 401) {
           // Guest user: fall back safely to existing guest localStorage cart
           for (const entry of action.items) {
+            const effectivePrice = Number(
+              entry.product.discounted_price ?? entry.product.price,
+            );
             for (let i = 0; i < entry.quantity; i += 1) {
               addToCart({
                 id: entry.product.id,
@@ -221,7 +227,13 @@ export function FreshMartAiProvider({ children }: { children: ReactNode }) {
                   entry.product.category?.name ||
                   entry.product.brand ||
                   'General',
-                price: Number(entry.product.price),
+                price: effectivePrice,
+                originalPrice: Number(
+                  entry.product.original_price ?? effectivePrice,
+                ),
+                discountPercentage: Number(
+                  entry.product.discount_percentage ?? 0,
+                ),
                 image: entry.product.image_url || '',
               });
             }

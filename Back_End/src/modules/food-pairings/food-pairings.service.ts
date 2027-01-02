@@ -9,6 +9,11 @@ import { In, Repository } from "typeorm";
 import { FoodPairing } from "./entities/food-pairing.entity";
 import { Product } from "../products/entities/products.entity";
 import {
+  calculateDiscountedUnitPrice,
+  clampDiscountPercentage,
+  roundMoney,
+} from "../orders/discount.util";
+import {
   CreateFoodPairingDto,
   UpdateFoodPairingDto,
 } from "./dto/food-pairings.dto";
@@ -24,6 +29,10 @@ export interface PublicPairingProduct {
     brand: string | null;
     image_url: string | null;
     price: number;
+    original_price: number;
+    discount_percentage: number;
+    discounted_price: number;
+    savings_amount: number;
     stock: number;
     unit: string;
     in_stock: boolean;
@@ -238,6 +247,15 @@ export class FoodPairingsService {
   private serializePublic(row: FoodPairing): PublicPairingProduct {
     const p = row.paired_product;
     const stock = Number(p.stock ?? 0);
+    const originalPrice = roundMoney(Math.max(0, Number(p.price) || 0));
+    const discountPercentage = clampDiscountPercentage(p.discount_percentage);
+    const discountedPrice = calculateDiscountedUnitPrice(
+      originalPrice,
+      discountPercentage,
+    );
+    const savingsAmount = roundMoney(
+      Math.max(0, originalPrice - discountedPrice),
+    );
     return {
       pairing_id: row.id,
       pairing_category: row.pairing_category,
@@ -248,7 +266,11 @@ export class FoodPairingsService {
         name: p.name,
         brand: p.brand ?? null,
         image_url: p.image_url ?? null,
-        price: Number(p.price),
+        price: discountedPrice,
+        original_price: originalPrice,
+        discount_percentage: discountPercentage,
+        discounted_price: discountedPrice,
+        savings_amount: savingsAmount,
         stock,
         unit: p.unit,
         in_stock: stock > 0,

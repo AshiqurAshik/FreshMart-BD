@@ -33,6 +33,7 @@ import {
 import ImageUploadField from '@/components/admin/ImageUploadField';
 import Pagination from '@/components/super_admin/Pagination';
 import { formatCurrency } from '@/lib/super-admin-analytics-data';
+import { getProductDiscountInfo } from '@/lib/discount';
 import type {
   StoreCategory,
   StoreProduct,
@@ -54,6 +55,7 @@ type ProductEditFormState = {
   brand: string;
   description: string;
   price: string;
+  discount_percentage: string;
   stock: string;
   unit: string;
 };
@@ -66,6 +68,7 @@ const emptyEditForm: ProductEditFormState = {
   brand: '',
   description: '',
   price: '',
+  discount_percentage: '0',
   stock: '',
   unit: '',
 };
@@ -228,6 +231,7 @@ export default function SuperAdminProductsPage() {
         rawProducts.map((p: StoreProduct) => ({
           ...p,
           price: Number(p.price) || 0,
+          discount_percentage: Number(p.discount_percentage ?? 0) || 0,
           stock: Number(p.stock) || 0,
         })),
       );
@@ -346,6 +350,7 @@ export default function SuperAdminProductsPage() {
       brand: product.brand ?? '',
       description: product.description ?? '',
       price: String(product.price),
+      discount_percentage: String(Number(product.discount_percentage ?? 0)),
       stock: String(product.stock),
       unit: product.unit,
     });
@@ -364,6 +369,8 @@ export default function SuperAdminProductsPage() {
     const name = formData.name.trim();
     const unit = formData.unit.trim();
     const price = Number(formData.price);
+    const discountRaw = formData.discount_percentage.trim();
+    const discountPercentage = discountRaw === '' ? 0 : Number(discountRaw);
     const stock = Number(formData.stock);
 
     if (!name || !formData.category_id || !unit) {
@@ -373,6 +380,15 @@ export default function SuperAdminProductsPage() {
 
     if (!Number.isFinite(price) || price < 0) {
       setEditError('Price must be a valid non-negative number.');
+      return;
+    }
+
+    if (
+      !Number.isFinite(discountPercentage) ||
+      discountPercentage < 0 ||
+      discountPercentage > 100
+    ) {
+      setEditError('Discount percentage must be between 0 and 100.');
       return;
     }
 
@@ -395,6 +411,7 @@ export default function SuperAdminProductsPage() {
         body.append('name', name);
         body.append('category_id', formData.category_id);
         body.append('price', String(price));
+        body.append('discount_percentage', String(discountPercentage));
         body.append('stock', String(stock));
         body.append('unit', unit);
 
@@ -420,6 +437,7 @@ export default function SuperAdminProductsPage() {
           name,
           category_id: formData.category_id,
           price,
+          discount_percentage: discountPercentage,
           stock,
           unit,
         };
@@ -924,7 +942,30 @@ export default function SuperAdminProductsPage() {
                             {product.brand || '—'}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-bold text-text-heading">
-                            {formatCurrency(product.price)}
+                            {(() => {
+                              const discount = getProductDiscountInfo(
+                                product.price,
+                                product.discount_percentage,
+                              );
+                              if (!discount.hasDiscount) {
+                                return formatCurrency(product.price);
+                              }
+                              return (
+                                <div className="flex flex-col items-end gap-0.5">
+                                  <span className="text-brand-teal">
+                                    {formatCurrency(discount.discountedPrice)}
+                                  </span>
+                                  <span className="flex items-center gap-1 text-[11px] font-medium">
+                                    <span className="text-text-secondary line-through">
+                                      {formatCurrency(discount.originalPrice)}
+                                    </span>
+                                    <span className="rounded-full bg-error-soft px-1.5 py-0.5 font-bold text-error">
+                                      {discount.badgeLabel}
+                                    </span>
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="whitespace-nowrap px-4 py-4 text-right text-sm font-bold text-text-heading">
                             {product.stock}
@@ -1076,7 +1117,25 @@ export default function SuperAdminProductsPage() {
                     Price
                   </p>
                   <p className="mt-1 text-base font-black text-text-heading">
-                    {formatCurrency(viewTarget.price)}
+                    {(() => {
+                      const discount = getProductDiscountInfo(
+                        viewTarget.price,
+                        viewTarget.discount_percentage,
+                      );
+                      if (!discount.hasDiscount) {
+                        return formatCurrency(viewTarget.price);
+                      }
+                      return (
+                        <span className="flex flex-col items-center">
+                          <span className="text-brand-teal">
+                            {formatCurrency(discount.discountedPrice)}
+                          </span>
+                          <span className="text-[11px] font-semibold text-text-secondary line-through">
+                            {formatCurrency(discount.originalPrice)}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </p>
                 </div>
                 <div>
@@ -1237,7 +1296,7 @@ export default function SuperAdminProductsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <label className="mb-1.5 block text-sm font-bold text-text-heading">
                   Price (৳) *
@@ -1250,6 +1309,26 @@ export default function SuperAdminProductsPage() {
                   value={formData.price}
                   onChange={(e) =>
                     setFormData({ ...formData, price: e.target.value })
+                  }
+                  className={inputStyle}
+                />
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-sm font-bold text-text-heading">
+                  Discount (%)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={formData.discount_percentage}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      discount_percentage: e.target.value,
+                    })
                   }
                   className={inputStyle}
                 />

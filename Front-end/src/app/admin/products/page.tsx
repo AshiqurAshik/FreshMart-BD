@@ -24,6 +24,7 @@ import {
   showWarningAlert,
 } from "@/lib/admin-alerts";
 import ImageUploadField from "@/components/admin/ImageUploadField";
+import { getProductDiscountInfo } from "@/lib/discount";
 
 type Category = {
   id: string;
@@ -41,6 +42,7 @@ type Product = {
   image_url?: string | null;
   secondary_img_url?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   stock: number;
   unit: string;
 };
@@ -53,6 +55,7 @@ type ProductForm = {
   image_url: string;
   secondary_img_url: string;
   price: string;
+  discount_percentage: string;
   stock: string;
   unit: string;
 };
@@ -65,6 +68,7 @@ const emptyForm: ProductForm = {
   image_url: "",
   secondary_img_url: "",
   price: "",
+  discount_percentage: "0",
   stock: "",
   unit: "kg",
 };
@@ -191,6 +195,7 @@ export default function ProductsPage() {
       image_url: product.image_url || "",
       secondary_img_url: product.secondary_img_url || "",
       price: String(product.price),
+      discount_percentage: String(Number(product.discount_percentage ?? 0)),
       stock: String(product.stock),
       unit: product.unit,
     });
@@ -223,9 +228,23 @@ export default function ProductsPage() {
 
     const price = Number(form.price);
     const stock = Number(form.stock);
+    const discountRaw = form.discount_percentage.trim();
+    const discountPercentage = discountRaw === "" ? 0 : Number(discountRaw);
 
     if (!Number.isFinite(price) || price < 0) {
       await showWarningAlert("Validation Error", "Enter a valid price.");
+      return;
+    }
+
+    if (
+      !Number.isFinite(discountPercentage) ||
+      discountPercentage < 0 ||
+      discountPercentage > 100
+    ) {
+      await showWarningAlert(
+        "Validation Error",
+        "Discount percentage must be between 0 and 100.",
+      );
       return;
     }
 
@@ -244,6 +263,7 @@ export default function ProductsPage() {
     formData.append("name", form.name.trim());
     formData.append("category_id", form.category_id);
     formData.append("price", String(price));
+    formData.append("discount_percentage", String(discountPercentage));
     formData.append("stock", String(stock));
     formData.append("unit", form.unit.trim());
 
@@ -554,7 +574,37 @@ export default function ProductsPage() {
                     </td>
 
                     <td className="px-5 py-4 font-medium text-slate-800">
-                      ৳{Number(product.price).toFixed(2)} / {product.unit}
+                      {(() => {
+                        const discount = getProductDiscountInfo(
+                          product.price,
+                          product.discount_percentage,
+                        );
+                        if (!discount.hasDiscount) {
+                          return (
+                            <>
+                              ৳{discount.originalPrice.toFixed(2)} / {product.unit}
+                            </>
+                          );
+                        }
+                        return (
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-bold text-teal-700">
+                                ৳{discount.discountedPrice.toFixed(2)}
+                              </span>
+                              <span className="text-xs text-slate-400 line-through">
+                                ৳{discount.originalPrice.toFixed(2)}
+                              </span>
+                              <span className="text-xs font-normal text-slate-500">
+                                / {product.unit}
+                              </span>
+                            </div>
+                            <span className="inline-block rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-600">
+                              {discount.badgeLabel}
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="px-5 py-4 text-slate-600">
@@ -695,6 +745,56 @@ export default function ProductsPage() {
                     className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-teal-600"
                     placeholder="0.00"
                   />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-slate-700">
+                    Discount (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={form.discount_percentage}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        discount_percentage: e.target.value,
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-teal-600"
+                    placeholder="0"
+                  />
+                  {(() => {
+                    const previewPrice = Number(form.price);
+                    const previewPct = Number(form.discount_percentage);
+                    if (
+                      Number.isFinite(previewPrice) &&
+                      previewPrice > 0 &&
+                      Number.isFinite(previewPct) &&
+                      previewPct > 0 &&
+                      previewPct <= 100
+                    ) {
+                      const preview = getProductDiscountInfo(
+                        previewPrice,
+                        previewPct,
+                      );
+                      return (
+                        <p className="mt-1.5 text-xs font-medium text-teal-700">
+                          Final price: ৳{preview.discountedPrice.toFixed(2)}{" "}
+                          <span className="text-slate-400">
+                            ({preview.badgeLabel})
+                          </span>
+                        </p>
+                      );
+                    }
+                    return (
+                      <p className="mt-1.5 text-xs text-slate-400">
+                        Set 0 to remove discount (0–100%).
+                      </p>
+                    );
+                  })()}
                 </div>
 
                 <div>

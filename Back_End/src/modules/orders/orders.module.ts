@@ -8,6 +8,7 @@ import { Product } from "../products/entities/products.entity";
 import { User } from "../user/entities/user.entity";
 
 import { OrdersController } from "./orders.controller";
+import { PromoController } from "./promo.controller";
 import { OrdersService } from "./orders.service";
 
 import { UserModule } from "../user/user.module";
@@ -24,7 +25,7 @@ import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
     ]),
     UserModule,
   ],
-  controllers: [OrdersController],
+  controllers: [PromoController, OrdersController],
   providers: [OrdersService, JwtAuthGuard],
   exports: [OrdersService],
 })

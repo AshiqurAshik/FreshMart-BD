@@ -163,6 +163,9 @@ function makeOrder(overrides: Partial<Order> = {}): Order {
     delivery_zone: "inside_dhaka",
     subtotal: 290,
     delivery_charge: 60,
+    product_discount_amount: 0,
+    promo_code: null,
+    promo_discount_amount: 0,
     discount_amount: 0,
     total_amount: 350,
     payment_method: "BKASH",
@@ -406,5 +409,176 @@ describe("OrdersService - Cash on Delivery (COD) Delivery Workflow", () => {
     });
     expect(orders.get(order.id)?.order_status).toBe("delivered");
     expect(orders.get(order.id)?.payment_status).toBe("pending");
+  });
+});
+
+describe("OrdersService - Discount and Promo Code Checkout", () => {
+  function createCheckoutService(cartItems: any[]) {
+    const savedOrders: any[] = [];
+    const mockManager = {
+      findOne: jest.fn(async (entity: any) => {
+        if (entity === User) {
+          return { id: "user-1", email: "buyer@example.com" };
+        }
+        return {
+          id: "addr-1",
+          user_id: "user-1",
+          full_name: "Buyer",
+          phone: "01700000000",
+          address_line: "House 10",
+          area: "Dhanmondi",
+          city: "Dhaka",
+          delivery_zone: "inside_dhaka",
+        };
+      }),
+      find: jest.fn(async () => cartItems),
+      create: jest.fn((_entity: any, data: any) => ({ id: "ord-new", ...data })),
+      save: jest.fn(async (record: any) => {
+        if (record && "order_number" in record) {
+          savedOrders.push(record);
+        }
+        return record;
+      }),
+      delete: jest.fn(async () => ({ affected: cartItems.length })),
+    };
+
+    const dataSource = {
+      transaction: jest.fn(async (cb: (manager: any) => Promise<any>) =>
+        cb(mockManager),
+      ),
+    } as unknown as DataSource;
+
+    const service = new OrdersService(
+      {} as Repository<Order>,
+      {} as Repository<OrderCancellationRequest>,
+      { find: jest.fn(async () => cartItems) } as unknown as Repository<Cart>,
+      {} as Repository<Product>,
+      {} as Repository<User>,
+      dataSource,
+    );
+
+    return { service, savedOrders };
+  }
+
+  it("ignores client-submitted discount_amount and saves server-computed product + ASHIK promo discounts", async () => {
+    const cartItems = [
+      {
+        id: "cart-1",
+        product_name: "Olive Oil",
+        quantity: 1,
+        product: {
+          id: "prod-1",
+          name: "Olive Oil",
+          brand: "Fresh",
+          price: 1000,
+          discount_percentage: 20, // 800 after 20% product discount
+          stock: 10,
+          unit: "L",
+        },
+      },
+    ];
+    const { service } = createCheckoutService(cartItems);
+
+    const saved = await service.checkout("user-1", {
+      address_id: "addr-1",
+      payment_method: "COD",
+      discount_amount: 999, // Tampered client discount — must be ignored!
+      promo_code: " ashik ",
+    });
+
+    expect(saved.subtotal).toBe(1000);
+    expect(saved.product_discount_amount).toBe(200);
+    expect(saved.promo_code).toBe("ASHIK");
+    expect(saved.promo_discount_amount).toBe(80); // 10% of 800
+    expect(saved.discount_amount).toBe(280);
+    expect(saved.delivery_charge).toBe(60);
+    expect(saved.total_amount).toBe(780); // 800 - 80 + 60
+  });
+
+  it("applies JIBON promo code case-insensitively on non-discounted products", async () => {
+    const cartItems = [
+      {
+        id: "cart-1",
+        product_name: "Rice",
+        quantity: 2,
+        product: {
+          id: "prod-1",
+          name: "Rice",
+          brand: "Fresh",
+          price: 250,
+          discount_percentage: 0,
+          stock: 10,
+          unit: "kg",
+        },
+      },
+    ];
+    const { service } = createCheckoutService(cartItems);
+
+    const saved = await service.checkout("user-1", {
+      address_id: "addr-1",
+      payment_method: "BKASH",
+      promo_code: "JiBoN",
+    });
+
+    expect(saved.subtotal).toBe(500);
+    expect(saved.product_discount_amount).toBe(0);
+    expect(saved.promo_code).toBe("JIBON");
+    expect(saved.promo_discount_amount).toBe(50);
+    expect(saved.discount_amount).toBe(50);
+    expect(saved.total_amount).toBe(510); // 500 - 50 + 60
+  });
+
+  it("rejects checkout when an invalid promo code is supplied", async () => {
+    const cartItems = [
+      {
+        id: "cart-1",
+        product_name: "Rice",
+        quantity: 1,
+        product: {
+          id: "prod-1",
+          name: "Rice",
+          price: 250,
+          discount_percentage: 0,
+          stock: 10,
+          unit: "kg",
+        },
+      },
+    ];
+    const { service } = createCheckoutService(cartItems);
+
+    await expect(
+      service.checkout("user-1", {
+        address_id: "addr-1",
+        payment_method: "COD",
+        promo_code: "FAKECODE",
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("validates promo code accurately from authenticated DB cart", async () => {
+    const cartItems = [
+      {
+        id: "cart-1",
+        product_name: "Honey",
+        quantity: 2,
+        product: {
+          id: "prod-1",
+          name: "Honey",
+          price: 500,
+          discount_percentage: 50, // 250 each => 500 discounted subtotal
+          stock: 10,
+          unit: "jar",
+        },
+      },
+    ];
+    const { service } = createCheckoutService(cartItems);
+
+    const result = await service.validatePromo({ code: "  ashik " }, "user-1");
+    expect(result.valid).toBe(true);
+    expect(result.code).toBe("ASHIK");
+    expect(result.original_subtotal).toBe(1000);
+    expect(result.product_discount_amount).toBe(500);
+    expect(result.discounted_subtotal).toBe(500);
+    expect(result.discount_amount).toBe(50);
   });
 });

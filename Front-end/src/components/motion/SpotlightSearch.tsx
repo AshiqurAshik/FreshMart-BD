@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Clock, Package, Search, X } from 'lucide-react';
 import { EASE_SMOOTH, SPRING_SNAPPY } from '@/lib/motion';
+import { formatBDT, getProductDiscountInfo } from '@/lib/discount';
+import CircularDiscountBadge from '@/components/ui/CircularDiscountBadge';
 
 const emptySubscribe = () => () => {};
 const useIsClient = () =>
@@ -20,6 +22,7 @@ type SearchProduct = {
   name: string;
   brand?: string | null;
   price: number | string;
+  discount_percentage?: number | string;
   unit?: string;
   image_url?: string | null;
   category?: { id: string; name: string } | null;
@@ -308,6 +311,10 @@ export default function SpotlightSearch({
                 <ul className="space-y-1">
                   {matches.map((product, idx) => {
                     const active = idx === safeActiveIndex;
+                    const discountInfo = getProductDiscountInfo(
+                      product.price,
+                      product.discount_percentage,
+                    );
                     return (
                       <motion.li
                         key={product.id}
@@ -329,16 +336,22 @@ export default function SpotlightSearch({
                               : 'hover:bg-page-bg'
                           }`}
                         >
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle">
-                            {product.image_url ? (
-                              <img
-                                src={product.image_url}
-                                alt={product.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Package size={18} className="text-text-secondary" />
-                            )}
+                          <div className="relative shrink-0">
+                            <CircularDiscountBadge
+                              discountPercentage={discountInfo.discountPercentage}
+                              size="sm"
+                            />
+                            <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-xl bg-page-bg ring-1 ring-border-subtle">
+                              {product.image_url ? (
+                                <img
+                                  src={product.image_url}
+                                  alt={product.name}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <Package size={18} className="text-text-secondary" />
+                              )}
+                            </div>
                           </div>
 
                           <div className="min-w-0 flex-1">
@@ -351,9 +364,16 @@ export default function SpotlightSearch({
                             </p>
                           </div>
 
-                          <span className="shrink-0 text-sm font-black text-brand-teal tabular-nums">
-                            ৳{Number(product.price).toLocaleString('en-BD')}
-                          </span>
+                          <div className="shrink-0 text-right tabular-nums">
+                            <span className="block text-sm font-black text-brand-teal">
+                              ৳{formatBDT(discountInfo.discountedPrice)}
+                            </span>
+                            {discountInfo.hasDiscount && (
+                              <span className="block text-[10px] text-text-secondary line-through">
+                                ৳{formatBDT(discountInfo.originalPrice)}
+                              </span>
+                            )}
+                          </div>
                           <ArrowRight
                             size={15}
                             className={`shrink-0 transition-transform ${

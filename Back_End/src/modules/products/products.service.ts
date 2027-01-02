@@ -62,11 +62,23 @@ export class ProductService {
                 throw new BadRequestException("Price cannot be negative");
             }
 
+            if (
+                dto.discount_percentage !== undefined &&
+                (dto.discount_percentage < 0 || dto.discount_percentage > 100)
+            ) {
+                throw new BadRequestException(
+                    "Discount percentage must be between 0 and 100",
+                );
+            }
+
             if (dto.stock < 0) {
                 throw new BadRequestException("Stock cannot be negative");
             }
 
-            const product = this.productRepository.create(dto);
+            const product = this.productRepository.create({
+                ...dto,
+                discount_percentage: dto.discount_percentage ?? 0,
+            });
             const saved = await this.productRepository.save(product);
             return await this.getProduct(saved.id, true);
         } catch (error) {
@@ -101,11 +113,26 @@ export class ProductService {
                 throw new BadRequestException("Price cannot be negative");
             }
 
+            if (
+                dto.discount_percentage !== undefined &&
+                (dto.discount_percentage < 0 || dto.discount_percentage > 100)
+            ) {
+                throw new BadRequestException(
+                    "Discount percentage must be between 0 and 100",
+                );
+            }
+
             if (dto.stock !== undefined && dto.stock < 0) {
                 throw new BadRequestException("Stock cannot be negative");
             }
 
-            Object.assign(product, dto);
+            // Never wipe an existing discount when the field is omitted in an update payload.
+            const updatePayload = { ...dto };
+            if (updatePayload.discount_percentage === undefined) {
+                delete updatePayload.discount_percentage;
+            }
+
+            Object.assign(product, updatePayload);
             product.updated_at = new Date();
 
             const saved = await this.productRepository.save(product);

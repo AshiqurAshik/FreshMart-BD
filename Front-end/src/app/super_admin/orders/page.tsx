@@ -165,6 +165,9 @@ export default function SuperAdminOrdersPage() {
         ...order,
         subtotal: Number(order.subtotal) || 0,
         delivery_charge: Number(order.delivery_charge) || 0,
+        product_discount_amount: Number(order.product_discount_amount) || 0,
+        promo_code: order.promo_code ?? null,
+        promo_discount_amount: Number(order.promo_discount_amount) || 0,
         discount_amount: Number(order.discount_amount) || 0,
         total_amount: Number(order.total_amount) || 0,
         items: Array.isArray(order.items) ? order.items : [],
@@ -789,8 +792,29 @@ export default function SuperAdminOrdersPage() {
                         {formatCurrency(selectedOrder.delivery_charge)}
                       </span>
                     </div>
+                    {Number(selectedOrder.product_discount_amount ?? 0) > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>Product Discounts</span>
+                        <span className="font-semibold">
+                          -{formatCurrency(Number(selectedOrder.product_discount_amount))}
+                        </span>
+                      </div>
+                    )}
+                    {Number(selectedOrder.promo_discount_amount ?? 0) > 0 && (
+                      <div className="flex justify-between text-emerald-700">
+                        <span>
+                          Promo
+                          {selectedOrder.promo_code
+                            ? ` (${selectedOrder.promo_code})`
+                            : ''}
+                        </span>
+                        <span className="font-semibold">
+                          -{formatCurrency(Number(selectedOrder.promo_discount_amount))}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between">
-                      <span>Discount</span>
+                      <span>Total Discount</span>
                       <span className="font-semibold text-text-heading">
                         -{formatCurrency(selectedOrder.discount_amount)}
                       </span>

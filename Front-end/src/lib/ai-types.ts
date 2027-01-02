@@ -5,6 +5,10 @@ export type AiProduct = {
   description?: string | null;
   image_url: string | null;
   price: number;
+  original_price?: number;
+  discount_percentage?: number;
+  discounted_price?: number;
+  savings_amount?: number;
   stock: number;
   unit: string;
   in_stock: boolean;
@@ -83,11 +87,11 @@ export type AiPreferences = {
 };
 
 export const AI_SUGGESTED_PROMPTS = [
+  'Show me discounted products.',
+  'Which products have the highest discounts?',
   'Plan groceries under ৳2,000 for one week.',
   'What goes well with chicken?',
-  'Suggest products for a healthy breakfast.',
-  'I have a budget of ৳3,000 for my family.',
-  'Help me find fresh vegetables and essentials.',
+  'Find discounted products under ৳100.',
 ];
 
 export function formatBdt(value: number | string): string {

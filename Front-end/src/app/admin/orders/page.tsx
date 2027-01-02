@@ -60,6 +60,9 @@ type Order = {
   delivery_zone: string;
   subtotal: number;
   delivery_charge: number;
+  product_discount_amount?: number;
+  promo_code?: string | null;
+  promo_discount_amount?: number;
   discount_amount: number;
   total_amount: number;
   payment_method: string;
@@ -744,8 +747,29 @@ export default function AdminOrdersPage() {
                     <span className="text-slate-500">Delivery Charge</span>
                     <span>{money(selectedOrder.delivery_charge)}</span>
                   </div>
+                  {Number(selectedOrder.product_discount_amount ?? 0) > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Product Discounts</span>
+                      <span>
+                        -{money(Number(selectedOrder.product_discount_amount))}
+                      </span>
+                    </div>
+                  )}
+                  {Number(selectedOrder.promo_discount_amount ?? 0) > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>
+                        Promo Discount
+                        {selectedOrder.promo_code
+                          ? ` (${selectedOrder.promo_code})`
+                          : ""}
+                      </span>
+                      <span>
+                        -{money(Number(selectedOrder.promo_discount_amount))}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Discount</span>
+                    <span className="text-slate-500">Total Discount</span>
                     <span>{money(selectedOrder.discount_amount)}</span>
                   </div>
                   <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-bold">
