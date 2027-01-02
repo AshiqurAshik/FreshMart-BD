@@ -18,7 +18,16 @@ export function setupApp(app: NestExpressApplication) {
   }
 
   const expressApp = app.getHttpAdapter().getInstance();
-  expressApp.set("trust proxy", true);
+  expressApp.set("trust proxy", 1);
+
+  // Return 204 for favicon requests so browsers don't trigger unnecessary 404s
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.url === "/favicon.ico" || req.url === "/favicon.png") {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   app.use(
     helmet({
@@ -74,12 +83,18 @@ export function setupApp(app: NestExpressApplication) {
   app.use(cookieParser(cookieSecret));
 
   // 4. CORS Configuration
-  const allowedOrigins = [
-    process.env.FRONTEND_URL || "http://localhost:3000",
-    ...(process.env.CORS_ORIGINS
-      ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
-      : []),
-  ].filter(Boolean);
+  const allowedOrigins = Array.from(
+    new Set(
+      [
+        process.env.FRONTEND_URL || "http://localhost:3000",
+        ...(process.env.CORS_ORIGINS
+          ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
+          : []),
+      ]
+        .filter(Boolean)
+        .map((origin) => origin.replace(/\/+$/, "")),
+    ),
+  );
 
   app.enableCors({
     origin: allowedOrigins,
@@ -96,11 +111,14 @@ export function setupApp(app: NestExpressApplication) {
   });
 }
 
-// Cached serverless application instance for warm container reuse
-let cachedServer: any;
+// Cached serverless application instance/promise for warm container reuse
+let cachedServerPromise: Promise<any> | null = null;
 
 export async function bootstrapServer(): Promise<any> {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    abortOnError: false,
+    logger: ["error", "warn", "log"],
+  });
   setupApp(app);
   await app.init();
   return app.getHttpAdapter().getInstance();
@@ -108,16 +126,41 @@ export async function bootstrapServer(): Promise<any> {
 
 // Vercel serverless function default export
 export default async function handler(req: any, res: any) {
-  if (!cachedServer) {
-    cachedServer = await bootstrapServer();
+  if (req.url === "/favicon.ico" || req.url === "/favicon.png") {
+    res.statusCode = 204;
+    res.end();
+    return;
   }
 
-  // Preserve rewritten URL path in Vercel edge runtime
-  if (req.headers && req.headers["x-matched-path"]) {
-    req.url = req.headers["x-matched-path"];
-  }
+  try {
+    if (!cachedServerPromise) {
+      cachedServerPromise = bootstrapServer().catch((err) => {
+        cachedServerPromise = null;
+        throw err;
+      });
+    }
 
-  return cachedServer(req, res);
+    const server = await cachedServerPromise;
+    return server(req, res);
+  } catch (err) {
+    console.error("[Serverless Bootstrap Error]", err);
+    if (!res.headersSent) {
+      const message =
+        err instanceof Error ? err.message : "Internal server error";
+      res.statusCode = 500;
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          statusCode: 500,
+          message: "Failed to initialize FreshMart BD backend",
+          error:
+            process.env.NODE_ENV === "production"
+              ? "Internal Server Error"
+              : message,
+        }),
+      );
+    }
+  }
 }
 
 // Traditional standalone HTTP listener for local development

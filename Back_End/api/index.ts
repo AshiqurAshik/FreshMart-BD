@@ -1,4 +1,4 @@
-import handler, { bootstrapServer } from "../src/main";
+import handler, { bootstrapServer } from "../dist/main";
 
 export { bootstrapServer };
 export default handler;

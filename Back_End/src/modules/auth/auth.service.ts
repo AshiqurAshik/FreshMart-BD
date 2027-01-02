@@ -1,4 +1,8 @@
-import { Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from "@nestjs/common";
 
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcrypt";
@@ -36,7 +40,12 @@ export class AuthService {
           );
         }
       } catch (err) {
-        if (err instanceof UnauthorizedException) throw err;
+        if (
+          err instanceof UnauthorizedException ||
+          err instanceof ServiceUnavailableException
+        ) {
+          throw err;
+        }
         throw new UnauthorizedException(
           "Please verify your email before logging in. Check your inbox and click the verification link.",
         );
@@ -85,7 +94,10 @@ export class AuthService {
   private async verifyFirebaseToken(idToken: string) {
     try {
       return await firebaseAdminAuth.verifyIdToken(idToken);
-    } catch {
+    } catch (err) {
+      if (err instanceof ServiceUnavailableException) {
+        throw err;
+      }
       throw new UnauthorizedException("Invalid or expired Firebase ID token");
     }
   }

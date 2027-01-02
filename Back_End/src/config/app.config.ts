@@ -4,16 +4,28 @@ import * as dotenv from "dotenv";
 import { fromZodError } from "zod-validation-error";
 dotenv.config();
 
+const booleanFromEnv = (defaultValue: boolean) =>
+  z.preprocess((val) => {
+    if (val === undefined || val === null || val === "") return defaultValue;
+    if (typeof val === "boolean") return val;
+    if (typeof val === "string") {
+      const normalized = val.trim().toLowerCase();
+      if (normalized === "true" || normalized === "1") return true;
+      if (normalized === "false" || normalized === "0") return false;
+    }
+    return val;
+  }, z.boolean());
+
 export const envSchema = z
   .object({
     REDIS_HOST: z.string().default("localhost"),
     REDIS_PORT: z.coerce.number().default(6379),
     REDIS_PASSWORD: z.string().optional(),
-    DEBUG_LOG: z.coerce.boolean().default(false),
-    WARN_LOG: z.coerce.boolean().default(true),
-    ERROR_LOG: z.coerce.boolean().default(true),
-    REQ_LOG: z.coerce.boolean().default(true),
-    LOG_FILE: z.coerce.boolean().default(true),
+    DEBUG_LOG: booleanFromEnv(false),
+    WARN_LOG: booleanFromEnv(true),
+    ERROR_LOG: booleanFromEnv(true),
+    REQ_LOG: booleanFromEnv(true),
+    LOG_FILE: booleanFromEnv(true),
     JWT_BEARER_SECRET: z.string().default(process.env.JWT_BEARER_SECRET || "freshmart_jwt_bearer_secret_2026"),
     JWT_REFRESH_SECRET: z.string().default(process.env.JWT_REFRESH_SECRET || (process.env.JWT_BEARER_SECRET ? process.env.JWT_BEARER_SECRET + "_refresh" : "freshmart_jwt_refresh_secret")),
     COOKIE_SECRET: z.string().default(process.env.COOKIE_SECRET || "freshmart_cookie_secret_key_2026"),
@@ -25,7 +37,7 @@ export const envSchema = z
     APP_ENV: z.enum(["local", "dev", "prod", "staging"]).default("local"),
     MAILER_HOST: z.string().default(""),
     MAILER_PORT: z.coerce.number().default(587),
-    MAILER_SECURE: z.coerce.boolean().default(false),
+    MAILER_SECURE: booleanFromEnv(false),
     MAILER_USER: z.string().default(""),
     MAILER_PASSWORD: z.string().default(""),
     MAILER_FROM: z.string().default("noreply@freshmartbd.com"),
@@ -52,22 +64,7 @@ export const envSchema = z
 
 const env = (() => {
   try {
-    return envSchema.parse(
-      Object.entries(process.env).reduce(
-        (prev, [key, val]) => ({
-          ...prev,
-          [key]: (() => {
-            try {
-              if (val) return JSON.parse(val);
-              return val;
-            } catch (error) {
-              return val;
-            }
-          })(),
-        }),
-        {},
-      ),
-    );
+    return envSchema.parse(process.env);
   } catch (error) {
     if (error instanceof ZodError)
       throw new Error(`ENV ${fromZodError(error).message}`);

@@ -1,6 +1,6 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { dataSourceOptions } from "../../../config";
+import { buildDataSourceOptions } from "../../../config";
 
 /*
  * Import and provide base typeorm (postgres) related classes.
@@ -9,9 +9,16 @@ import { dataSourceOptions } from "../../../config";
  */
 @Module({
   imports: [
-    TypeOrmModule.forRoot({
-      ...dataSourceOptions,
-      autoLoadEntities: true,
+    TypeOrmModule.forRootAsync({
+      useFactory: () => ({
+        ...buildDataSourceOptions({
+          autoLoadEntities: true,
+          validate: true,
+        }),
+        autoLoadEntities: true,
+        retryAttempts: 3,
+        retryDelay: 2000,
+      }),
     }),
   ],
 })

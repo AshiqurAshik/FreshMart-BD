@@ -13,7 +13,8 @@ export interface AuthCookieConfig {
 }
 
 export function getAuthCookieOptions(): AuthCookieConfig {
-    const isProduction = process.env.NODE_ENV === "production";
+    const isProduction =
+        process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
 
     const sameSite: CookieOptions["sameSite"] = isProduction ? "none" : "lax";
     const secure: boolean = isProduction;

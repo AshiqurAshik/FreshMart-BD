@@ -75,31 +75,80 @@ export class SnakeNamingStrategy
   }
 }
 
-export const dataSourceOptions: DataSourceOptions = {
-  type: "postgres",
-  ...(process.env.DATABASE_URL || process.env.POSTGRES_URL
-    ? { url: process.env.DATABASE_URL || process.env.POSTGRES_URL }
-    : {
-        host: process.env.DB_HOST,
-        port: process.env.DB_PORT ? parseInt(process.env.DB_PORT, 10) : undefined,
-        username: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        database: process.env.DB_DATABASE,
-      }),
-  schema: "public",
-  entities: [__dirname + "/../modules/**/entities/*.entity.{ts,js}"],
-  namingStrategy: new SnakeNamingStrategy(),
-  migrations: [__dirname + "/../database/migrations/*.{ts,js}"],
-  ssl:
+function shouldUseSsl(connectionUrl?: string): boolean {
+  if (process.env.DB_SSL === "false" || process.env.DATABASE_SSL === "false") {
+    return false;
+  }
+  if (
     process.env.DB_SSL === "true" ||
     process.env.DATABASE_SSL === "true" ||
-    (process.env.NODE_ENV === "production" && process.env.DB_SSL !== "false")
-      ? { rejectUnauthorized: false }
-      : undefined,
-  logging: process.env.NODE_DB_ENV
-    ? process.env.NODE_DB_ENV === "development"
-    : false,
-  synchronize: false,
-};
+    process.env.VERCEL === "1" ||
+    process.env.NODE_ENV === "production"
+  ) {
+    return true;
+  }
+  if (connectionUrl) {
+    return /sslmode=(require|verify-ca|verify-full)|neon\.tech|supabase\.co|render\.com|railway\.app/i.test(
+      connectionUrl,
+    );
+  }
+  return false;
+}
+
+export function buildDataSourceOptions(options?: {
+  autoLoadEntities?: boolean;
+  validate?: boolean;
+}): DataSourceOptions {
+  const connectionUrl =
+    process.env.DATABASE_URL?.trim() || process.env.POSTGRES_URL?.trim();
+
+  const hasDiscreteParams = Boolean(
+    process.env.DB_HOST?.trim() &&
+      process.env.DB_DATABASE?.trim() &&
+      process.env.DB_USER?.trim(),
+  );
+
+  if (options?.validate && !connectionUrl && !hasDiscreteParams) {
+    throw new Error(
+      "Database configuration is missing. Set DATABASE_URL (or POSTGRES_URL) or all of DB_HOST, DB_DATABASE, and DB_USER.",
+    );
+  }
+
+  const useSsl = shouldUseSsl(connectionUrl);
+  const isServerless = process.env.VERCEL === "1";
+
+  return {
+    type: "postgres",
+    ...(connectionUrl
+      ? { url: connectionUrl }
+      : {
+          host: process.env.DB_HOST,
+          port: process.env.DB_PORT
+            ? parseInt(process.env.DB_PORT, 10)
+            : 5432,
+          username: process.env.DB_USER,
+          password: process.env.DB_PASSWORD,
+          database: process.env.DB_DATABASE,
+        }),
+    schema: "public",
+    entities: options?.autoLoadEntities
+      ? []
+      : [__dirname + "/../modules/**/entities/*.entity.{ts,js}"],
+    namingStrategy: new SnakeNamingStrategy(),
+    migrations: [__dirname + "/../database/migrations/*.{ts,js}"],
+    ssl: useSsl ? { rejectUnauthorized: false } : undefined,
+    extra: {
+      max: isServerless ? 5 : 10,
+      idleTimeoutMillis: 30000,
+      connectionTimeoutMillis: 10000,
+    },
+    logging: process.env.NODE_DB_ENV
+      ? process.env.NODE_DB_ENV === "development"
+      : false,
+    synchronize: false,
+  };
+}
+
+export const dataSourceOptions: DataSourceOptions = buildDataSourceOptions();
 
 export default dataSourceOptions;
