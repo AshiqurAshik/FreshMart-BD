@@ -24,6 +24,10 @@ import {
   LoaderCircle,
   KeyRound,
 } from 'lucide-react';
+import {
+  PASSWORD_VALIDATION_MESSAGE,
+  isValidPassword,
+} from '@/lib/auth-schema';
 
 type AdminFormData = {
   name: string;
@@ -126,7 +130,10 @@ export default function CreateAdminForm() {
 
     setErrors((previous) => ({
       ...previous,
-      [field]: '',
+      [field]:
+        field === 'password' && value && !isValidPassword(value)
+          ? PASSWORD_VALIDATION_MESSAGE
+          : '',
       ...(field === 'password'
         ? { confirmPassword: '' }
         : {}),
@@ -263,9 +270,8 @@ export default function CreateAdminForm() {
     if (!formData.password) {
       newErrors.password =
         'Password is required.';
-    } else if (passwordScore !== 5) {
-      newErrors.password =
-        'Please meet all password requirements.';
+    } else if (!isValidPassword(formData.password)) {
+      newErrors.password = PASSWORD_VALIDATION_MESSAGE;
     }
 
     // Confirm password validation

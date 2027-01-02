@@ -26,6 +26,10 @@ import {
 } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import {
+  PASSWORD_VALIDATION_MESSAGE,
+  isValidPassword,
+} from "@/lib/auth-schema";
+import {
   closeAlert,
   confirmLogout,
   extractApiErrorMessage,
@@ -95,6 +99,8 @@ function AdminProfileContent() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [newPasswordError, setNewPasswordError] = useState("");
+  const [confirmPasswordError, setConfirmPasswordError] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
 
@@ -308,21 +314,26 @@ function AdminProfileContent() {
       return;
     }
 
-    if (newPassword.length < 8) {
+    if (!isValidPassword(newPassword)) {
+      setNewPasswordError(PASSWORD_VALIDATION_MESSAGE);
       await showWarningAlert(
         "Validation Error",
-        "New password must be at least 8 characters.",
+        PASSWORD_VALIDATION_MESSAGE,
       );
       return;
     }
 
     if (newPassword !== confirmPassword) {
+      setConfirmPasswordError("New passwords do not match.");
       await showWarningAlert(
         "Validation Error",
         "New passwords do not match.",
       );
       return;
     }
+
+    setNewPasswordError("");
+    setConfirmPasswordError("");
 
     try {
       setChangingPassword(true);
@@ -340,6 +351,8 @@ function AdminProfileContent() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
+      setNewPasswordError("");
+      setConfirmPasswordError("");
       await showSuccessAlert(
         "Password Updated",
         "Password updated successfully.",
@@ -746,9 +759,41 @@ function AdminProfileContent() {
                         minLength={8}
                         autoComplete="new-password"
                         value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setNewPassword(value);
+                          setNewPasswordError(
+                            value && !isValidPassword(value)
+                              ? PASSWORD_VALIDATION_MESSAGE
+                              : "",
+                          );
+                          if (confirmPassword) {
+                            setConfirmPasswordError(
+                              value !== confirmPassword
+                                ? "New passwords do not match."
+                                : "",
+                            );
+                          }
+                        }}
+                        aria-invalid={Boolean(newPasswordError)}
+                        aria-describedby={
+                          newPasswordError ? "admin-new-password-error" : undefined
+                        }
+                        className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:ring-2 ${
+                          newPasswordError
+                            ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                            : "border-slate-200 focus:border-teal-600 focus:ring-teal-100"
+                        }`}
                       />
+                      {newPasswordError && (
+                        <p
+                          id="admin-new-password-error"
+                          role="alert"
+                          className="mt-2 text-xs font-semibold text-red-600"
+                        >
+                          {newPasswordError}
+                        </p>
+                      )}
                     </div>
 
                     <div>
@@ -765,9 +810,36 @@ function AdminProfileContent() {
                         minLength={8}
                         autoComplete="new-password"
                         value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100"
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          setConfirmPassword(value);
+                          setConfirmPasswordError(
+                            value && newPassword !== value
+                              ? "New passwords do not match."
+                              : "",
+                          );
+                        }}
+                        aria-invalid={Boolean(confirmPasswordError)}
+                        aria-describedby={
+                          confirmPasswordError
+                            ? "admin-confirm-password-error"
+                            : undefined
+                        }
+                        className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:ring-2 ${
+                          confirmPasswordError
+                            ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                            : "border-slate-200 focus:border-teal-600 focus:ring-teal-100"
+                        }`}
                       />
+                      {confirmPasswordError && (
+                        <p
+                          id="admin-confirm-password-error"
+                          role="alert"
+                          className="mt-2 text-xs font-semibold text-red-600"
+                        >
+                          {confirmPasswordError}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">

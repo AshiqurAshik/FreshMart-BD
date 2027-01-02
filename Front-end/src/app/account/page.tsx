@@ -46,6 +46,10 @@ import {
   X,
 } from 'lucide-react';
 import { auth, storage } from '@/lib/firebase';
+import {
+  PASSWORD_VALIDATION_MESSAGE,
+  isValidPassword,
+} from '@/lib/auth-schema';
 import GlobalLoader from '@/components/ui/GlobalLoader';
 import { notify } from '@/components/ui/ToastProvider';
 
@@ -118,6 +122,8 @@ export default function AccountPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPasswordError, setNewPasswordError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [showCurrentPw, setShowCurrentPw] = useState(false);
   const [showNewPw, setShowNewPw] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
@@ -426,14 +432,18 @@ export default function AccountPage() {
     event.preventDefault();
     if (savingPassword || !firebaseUser.email) return;
 
-    if (newPassword.length < 8) {
-      notify.warning('New password must be at least 8 characters long.');
+    if (!isValidPassword(newPassword)) {
+      setNewPasswordError(PASSWORD_VALIDATION_MESSAGE);
+      notify.warning(PASSWORD_VALIDATION_MESSAGE);
       return;
     }
     if (newPassword !== confirmPassword) {
+      setConfirmPasswordError('Passwords do not match.');
       notify.warning('New password and confirmation do not match.');
       return;
     }
+    setNewPasswordError('');
+    setConfirmPasswordError('');
 
     try {
       setSavingPassword(true);
@@ -474,6 +484,8 @@ export default function AccountPage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setNewPasswordError('');
+      setConfirmPasswordError('');
     } catch (error) {
       notify.error(
         mapFirebaseError(error, 'Unable to update your password.'),
@@ -909,9 +921,30 @@ export default function AccountPage() {
                   required
                   autoComplete="new-password"
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setNewPassword(value);
+                    setNewPasswordError(
+                      value && !isValidPassword(value)
+                        ? PASSWORD_VALIDATION_MESSAGE
+                        : '',
+                    );
+                    if (confirmPassword) {
+                      setConfirmPasswordError(
+                        value !== confirmPassword ? 'Passwords do not match.' : '',
+                      );
+                    }
+                  }}
+                  aria-invalid={Boolean(newPasswordError)}
+                  aria-describedby={
+                    newPasswordError ? 'account-new-password-error' : undefined
+                  }
                   placeholder="At least 8 characters"
-                  className="h-11 w-full rounded-xl border border-[#193F2D]/15 bg-[#F5F8F2] px-4 pr-10 text-sm text-[#193F2D] outline-none focus:border-[#245B3C] focus:bg-white"
+                  className={`h-11 w-full rounded-xl border bg-[#F5F8F2] px-4 pr-10 text-sm text-[#193F2D] outline-none focus:bg-white ${
+                    newPasswordError
+                      ? 'border-red-400 focus:border-red-500'
+                      : 'border-[#193F2D]/15 focus:border-[#245B3C]'
+                  }`}
                 />
                 <button
                   type="button"
@@ -922,6 +955,15 @@ export default function AccountPage() {
                   {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
               </div>
+              {newPasswordError && (
+                <p
+                  id="account-new-password-error"
+                  role="alert"
+                  className="mt-1.5 text-xs font-semibold text-red-600"
+                >
+                  {newPasswordError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -933,10 +975,35 @@ export default function AccountPage() {
                 required
                 autoComplete="new-password"
                 value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setConfirmPassword(value);
+                  setConfirmPasswordError(
+                    value && newPassword !== value ? 'Passwords do not match.' : '',
+                  );
+                }}
+                aria-invalid={Boolean(confirmPasswordError)}
+                aria-describedby={
+                  confirmPasswordError
+                    ? 'account-confirm-password-error'
+                    : undefined
+                }
                 placeholder="Repeat new password"
-                className="h-11 w-full rounded-xl border border-[#193F2D]/15 bg-[#F5F8F2] px-4 text-sm text-[#193F2D] outline-none focus:border-[#245B3C] focus:bg-white"
+                className={`h-11 w-full rounded-xl border bg-[#F5F8F2] px-4 text-sm text-[#193F2D] outline-none focus:bg-white ${
+                  confirmPasswordError
+                    ? 'border-red-400 focus:border-red-500'
+                    : 'border-[#193F2D]/15 focus:border-[#245B3C]'
+                }`}
               />
+              {confirmPasswordError && (
+                <p
+                  id="account-confirm-password-error"
+                  role="alert"
+                  className="mt-1.5 text-xs font-semibold text-red-600"
+                >
+                  {confirmPasswordError}
+                </p>
+              )}
             </div>
 
             <div className="flex items-end md:col-span-3">

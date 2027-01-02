@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+export const passwordRegex =
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/;
+
+export const PASSWORD_VALIDATION_MESSAGE =
+  "Password must contain uppercase, lowercase, number and special characters";
+
+export function isValidPassword(password: string): boolean {
+  return passwordRegex.test(password);
+}
+
 export const signInSchema = z.object({
   email: z
     .string()

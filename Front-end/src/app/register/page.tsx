@@ -22,6 +22,10 @@ import {
 } from 'firebase/auth';
 
 import { auth } from '@/lib/firebase';
+import {
+  PASSWORD_VALIDATION_MESSAGE,
+  isValidPassword,
+} from '@/lib/auth-schema';
 import { notify } from '@/components/ui/ToastProvider';
 
 export default function RegisterPage() {
@@ -32,6 +36,8 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
   const [verificationSent, setVerificationSent] = useState(false);
   const [resending, setResending] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -55,7 +61,26 @@ export default function RegisterPage() {
   });
 
   const updateField = (field: keyof typeof formData, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      const next = { ...prev, [field]: value };
+      if (field === 'password') {
+        setPasswordError(
+          value && !isValidPassword(value) ? PASSWORD_VALIDATION_MESSAGE : '',
+        );
+        if (next.confirmPassword) {
+          setConfirmPasswordError(
+            value !== next.confirmPassword ? 'Passwords do not match.' : '',
+          );
+        } else {
+          setConfirmPasswordError('');
+        }
+      } else if (field === 'confirmPassword') {
+        setConfirmPasswordError(
+          value && next.password !== value ? 'Passwords do not match.' : '',
+        );
+      }
+      return next;
+    });
     setError('');
   };
 
@@ -74,11 +99,19 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
 
+    if (!isValidPassword(formData.password)) {
+      setPasswordError(PASSWORD_VALIDATION_MESSAGE);
+      return;
+    }
+
     if (formData.password !== formData.confirmPassword) {
+      setConfirmPasswordError('Passwords do not match.');
       setError('Passwords do not match.');
       return;
     }
 
+    setPasswordError('');
+    setConfirmPasswordError('');
     setLoading(true);
 
     try {
@@ -472,7 +505,15 @@ export default function RegisterPage() {
                       required
                       value={formData.password}
                       onChange={(e) => updateField('password', e.target.value)}
-                      className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={
+                        passwordError ? 'register-password-error' : undefined
+                      }
+                      className={`h-12 w-full rounded-xl border bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:ring-4 ${
+                        passwordError
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                          : 'border-border-subtle focus:border-brand-teal focus:ring-brand-teal/15'
+                      }`}
                     />
 
                     <button
@@ -486,6 +527,16 @@ export default function RegisterPage() {
                       {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                     </button>
                   </div>
+
+                  {passwordError && (
+                    <p
+                      id="register-password-error"
+                      role="alert"
+                      className="mt-2 text-xs font-semibold text-red-600"
+                    >
+                      {passwordError}
+                    </p>
+                  )}
                 </div>
 
                 {/* Confirm Password */}
@@ -508,7 +559,17 @@ export default function RegisterPage() {
                       onChange={(e) =>
                         updateField('confirmPassword', e.target.value)
                       }
-                      className="h-12 w-full rounded-xl border border-border-subtle bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:border-brand-teal focus:ring-4 focus:ring-brand-teal/15"
+                      aria-invalid={Boolean(confirmPasswordError)}
+                      aria-describedby={
+                        confirmPasswordError
+                          ? 'register-confirm-password-error'
+                          : undefined
+                      }
+                      className={`h-12 w-full rounded-xl border bg-card-surface px-4 pr-12 text-sm text-text-body outline-none transition placeholder:text-text-secondary focus:ring-4 ${
+                        confirmPasswordError
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                          : 'border-border-subtle focus:border-brand-teal focus:ring-brand-teal/15'
+                      }`}
                     />
 
                     <button
@@ -528,6 +589,16 @@ export default function RegisterPage() {
                       )}
                     </button>
                   </div>
+
+                  {confirmPasswordError && (
+                    <p
+                      id="register-confirm-password-error"
+                      role="alert"
+                      className="mt-2 text-xs font-semibold text-red-600"
+                    >
+                      {confirmPasswordError}
+                    </p>
+                  )}
                 </div>
 
                 {/* Address */}

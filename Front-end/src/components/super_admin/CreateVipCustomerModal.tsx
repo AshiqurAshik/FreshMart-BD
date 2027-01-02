@@ -21,6 +21,10 @@ import {
   CircleAlert,
   LoaderCircle,
 } from 'lucide-react';
+import {
+  PASSWORD_VALIDATION_MESSAGE,
+  isValidPassword,
+} from '@/lib/auth-schema';
 
 type CreateVipFormData = {
   name: string;
@@ -139,7 +143,10 @@ export default function CreateVipCustomerModal({
 
     setErrors((previous) => ({
       ...previous,
-      [field]: '',
+      [field]:
+        field === 'password' && value && !isValidPassword(value)
+          ? PASSWORD_VALIDATION_MESSAGE
+          : '',
       ...(field === 'password' ? { confirmPassword: '' } : {}),
     }));
 
@@ -177,8 +184,8 @@ export default function CreateVipCustomerModal({
 
     if (!formData.password) {
       newErrors.password = 'Password is required.';
-    } else if (passwordScore !== 5) {
-      newErrors.password = 'Please meet all password requirements.';
+    } else if (!isValidPassword(formData.password)) {
+      newErrors.password = PASSWORD_VALIDATION_MESSAGE;
     }
 
     if (!formData.confirmPassword) {
